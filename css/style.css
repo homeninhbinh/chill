@@ -1203,3 +1203,71 @@ button {
     height: 50px;
   }
 }
+
+/* Sticky Bottom Bar for Mobile */
+.sticky-bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--color-white);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
+  display: flex;
+  padding: 10px 16px;
+  gap: 12px;
+  z-index: 999;
+  border-top: 1px solid var(--color-border);
+}
+
+.sticky-bar__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity var(--transition);
+}
+
+.sticky-bar__btn:hover {
+  opacity: 0.9;
+}
+
+.sticky-bar__btn--call {
+  background: var(--color-cream);
+  color: var(--color-green-dark);
+  border: 1px solid var(--color-border);
+  flex: 1;
+}
+
+.sticky-bar__btn--zalo {
+  background: #0068FF;
+  color: var(--color-white);
+  flex: 2;
+}
+
+/* Hide sticky bottom bar on desktop */
+@media (min-width: 769px) {
+  .sticky-bottom-bar {
+    display: none;
+  }
+}
+
+/* Show sticky bottom bar and hide float button on mobile */
+@media (max-width: 768px) {
+  .zalo-float {
+    display: none !important;
+  }
+  
+  .sticky-bottom-bar {
+    display: flex;
+  }
+  
+  body {
+    padding-bottom: 80px; /* Prevent content from being blocked by sticky bar */
+  }
+}
+
