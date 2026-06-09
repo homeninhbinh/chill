@@ -431,6 +431,119 @@ button {
   color: var(--color-text-muted);
 }
 
+/* Services */
+.services {
+  background: var(--color-white);
+}
+
+.services__highlight {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 48px;
+  align-items: center;
+  margin-bottom: 56px;
+  background: var(--color-green-light);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.services__pool-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 360px;
+}
+
+.services__pool-content {
+  padding: 40px 40px 40px 0;
+}
+
+.services__badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-green-dark);
+  background: var(--color-white);
+  padding: 6px 14px;
+  border-radius: 50px;
+  margin-bottom: 16px;
+}
+
+.services__pool-content h3 {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  color: var(--color-green-dark);
+  margin-bottom: 16px;
+}
+
+.services__pool-content > p {
+  color: var(--color-text-muted);
+  margin-bottom: 20px;
+}
+
+.services__pool-list {
+  margin-bottom: 28px;
+}
+
+.services__pool-list li {
+  padding: 8px 0;
+  font-size: 0.95rem;
+  color: var(--color-text);
+  border-bottom: 1px solid rgba(90, 125, 90, 0.15);
+}
+
+.services__pool-list li:last-child {
+  border-bottom: none;
+}
+
+.services__pool-list li::before {
+  content: '✓ ';
+  color: var(--color-green);
+  font-weight: 600;
+}
+
+.services__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.service-card {
+  background: var(--color-cream);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  text-align: center;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.service-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-sm);
+}
+
+.service-card__icon {
+  font-size: 2rem;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.service-card h4 {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--color-green-dark);
+  margin-bottom: 8px;
+}
+
+.service-card p {
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
 /* Gallery */
 .gallery {
   background: var(--color-white);
@@ -953,17 +1066,24 @@ button {
     gap: 40px;
   }
 
+  .services__highlight {
+    grid-template-columns: 1fr;
+  }
+
+  .services__pool-content {
+    padding: 32px;
+  }
+
+  .services__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .rooms__grid,
   .attractions__grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .attractions__grid .attraction-card:last-child {
-    grid-column: span 2;
-    max-width: 50%;
-    margin: 0 auto;
-    width: 100%;
-  }
+
 
   .footer__grid {
     grid-template-columns: 1fr 1fr;
@@ -1021,6 +1141,10 @@ button {
     text-align: center;
   }
 
+  .services__grid {
+    grid-template-columns: 1fr;
+  }
+
   .gallery__grid {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1034,10 +1158,7 @@ button {
     grid-template-columns: 1fr;
   }
 
-  .attractions__grid .attraction-card:last-child {
-    grid-column: span 1;
-    max-width: 100%;
-  }
+
 
   .map-section__info {
     grid-template-columns: 1fr;
