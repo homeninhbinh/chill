@@ -14,7 +14,7 @@ npx serve .
 
 | Nội dung | File |
 |----------|------|
-| Số Zalo | Tìm `0336724017` trong `index.html` |
+| Số Zalo | Tìm `0941100844` trong `index.html` |
 | Ảnh thật | Thay URL Unsplash trong `index.html` bằng ảnh homestay |
 | Địa chỉ / Facebook | Phần Footer và Map trong `index.html` |
 | Màu sắc | Biến CSS trong `css/style.css` (`:root`) |
