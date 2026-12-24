@@ -1,0 +1,236 @@
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { createReadStream, readFileSync, readdirSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
+import { PlaceError } from './lib/geo.js';
+import { ImageError } from './lib/images.js';
+import { InputError, openStore } from './lib/store.js';
+import { adminPage, homePage, messagePage, planFragment, roomPage } from './lib/views.js';
+
+const PUBLIC_DIR = join(import.meta.dirname, 'public');
+const MAX_IMAGE = 15 * 1024 * 1024;
+const MAX_JSON = 100 * 1024;
+
+const TYPES = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+const SECURITY = {
+  'Content-Security-Policy': [
+    "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'",
+    "img-src 'self' blob:", "connect-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function readBody(req, limit) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new HttpError(413, 'Tệp quá lớn.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function readJson(req) {
+  let value;
+  try {
+    value = JSON.parse((await readBody(req, MAX_JSON)).toString('utf8'));
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+  }
+  if (value === null || typeof value !== 'object') throw new HttpError(400, 'Dữ liệu gửi lên không hợp lệ.');
+  return value;
+}
+
+function loadStatic() {
+  const files = new Map();
+  const hash = createHash('sha256');
+  for (const name of readdirSync(PUBLIC_DIR, { recursive: true }).sort()) {
+    const type = TYPES[extname(name)];
+    if (!type) continue;
+    const data = readFileSync(join(PUBLIC_DIR, name));
+    hash.update(data);
+    files.set(`/${name.replaceAll('\\', '/')}`, { type, data, gzip: extname(name) === '.woff2' ? null : gzipSync(data) });
+  }
+  return { files, version: hash.digest('hex').slice(0, 10) };
+}
+
+export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy = false }) {
+  const store = openStore(dataDir);
+  const auth = createAuth(adminPassword, { secure: publicUrl.startsWith('https://') });
+  const { files, version } = loadStatic();
+  const loginLimit = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
+
+  const page = () => ({ settings: store.settings(), publicUrl, version });
+  const clientIp = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim())
+    || req.socket.remoteAddress;
+
+  function send(req, res, status, body, headers = {}) {
+    let data = Buffer.from(body);
+    if (data.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) {
+      data = gzipSync(data);
+      headers = { ...headers, 'Content-Encoding': 'gzip' };
+    }
+    res.writeHead(status, { 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', ...headers, 'Content-Length': data.length });
+    res.end(req.method === 'HEAD' ? undefined : data);
+  }
+  const sendHtml = (req, res, status, body) =>
+    send(req, res, status, body, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  const sendJson = (req, res, status, value, headers) =>
+    send(req, res, status, JSON.stringify(value), { 'Content-Type': 'application/json; charset=utf-8', ...headers });
+  const notFound = (req, res) => sendHtml(req, res, 404, messagePage({
+    ...page(), heading: 'Không tìm thấy trang', text: 'Phòng này có thể đã được gỡ xuống.',
+  }));
+
+  function sendStatic(req, res, file) {
+    const gzip = file.gzip && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    const data = gzip ? file.gzip : file.data;
+    res.writeHead(200, {
+      'Content-Type': file.type,
+      'Content-Length': data.length,
+      'Cache-Control': req.url.includes('?v=') || file.type === 'font/woff2' ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+      Vary: 'Accept-Encoding',
+      ...(gzip && { 'Content-Encoding': 'gzip' }),
+    });
+    res.end(req.method === 'HEAD' ? undefined : data);
+  }
+
+  async function sendPhoto(req, res, name) {
+    const path = join(store.photoDir, name);
+    const info = await stat(path).catch(() => null);
+    if (!info) return notFound(req, res);
+    res.writeHead(200, {
+      'Content-Type': TYPES[extname(name)],
+      'Content-Length': info.size,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+    if (req.method === 'HEAD') return res.end();
+    createReadStream(path).on('error', () => res.destroy()).pipe(res);
+  }
+
+  function showRoom(req, res, url, [, id, slug, plan]) {
+    const room = store.publicRoom(id);
+    if (!room) return notFound(req, res);
+    if (`/phong/${id}/${slug}` !== room.url) {
+      res.writeHead(301, { Location: `${room.url}${plan ?? ''}${url.search}`, 'Cache-Control': 'no-cache' });
+      return res.end();
+    }
+    const wanted = new Set(url.searchParams.getAll('diem'));
+    const view = { ...page(), room, chosen: room.sights.filter((sight) => wanted.has(sight.id)) };
+    return sendHtml(req, res, 200, plan ? planFragment(view).toString() : roomPage(view));
+  }
+
+  function adminState() {
+    return { rooms: store.adminRooms(), sights: store.sights(), settings: store.settings() };
+  }
+
+  async function adminApi(req, res, path) {
+    const { method } = req;
+    // Trang web khác không gửi được tiêu đề này nếu không được CORS cho phép.
+    if (method !== 'GET' && req.headers['x-quan-tri'] !== '1') throw new HttpError(403, 'Yêu cầu bị từ chối.');
+
+    if (path === '/dang-nhap' && method === 'POST') {
+      if (!auth.enabled) throw new HttpError(503, `Chưa đặt ADMIN_PASSWORD (ít nhất ${MIN_PASSWORD} ký tự) trong .env.`);
+      if (!loginLimit(clientIp(req))) throw new HttpError(429, 'Bạn thử quá nhiều lần. Hãy đợi 15 phút.');
+      const cookie = auth.login((await readJson(req)).password);
+      if (!cookie) throw new HttpError(401, 'Mật khẩu chưa đúng.');
+      return sendJson(req, res, 200, adminState(), { 'Set-Cookie': cookie });
+    }
+    if (!auth.check(req)) throw new HttpError(401, 'Hãy đăng nhập.');
+    if (path === '/dang-xuat' && method === 'POST') {
+      return sendJson(req, res, 200, {}, { 'Set-Cookie': auth.logout(req) });
+    }
+
+    const [, kind, id, action] = path.split('/');
+    const found = (ok) => { if (!ok) throw new HttpError(404, 'Không tìm thấy mục này.'); };
+    const extra = {};
+    switch (`${method} ${kind}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {
+      case 'GET du-lieu': break;
+      case 'PUT cai-dat': store.saveSettings(await readJson(req)); break;
+      case 'POST phong': extra.id = store.createRoom(await readJson(req)); break;
+      case 'PUT phong/:id': found(store.updateRoom(id, await readJson(req))); break;
+      case 'DELETE phong/:id': found(store.deleteRoom(id)); break;
+      case 'POST phong/:id/anh': extra.id = store.addPhoto(id, await readBody(req, MAX_IMAGE)); found(extra.id); break;
+      case 'PUT anh/:id/nho': found(store.setSmallPhoto(id, await readBody(req, MAX_IMAGE))); break;
+      case 'PUT anh/:id/bia': found(store.makeCover(id)); break;
+      case 'DELETE anh/:id': found(store.deletePhoto(id)); break;
+      case 'PUT diem/:id/anh': store.setSightPhoto(id, await readBody(req, MAX_IMAGE)); break;
+      case 'DELETE diem/:id/anh': store.setSightPhoto(id, null); break;
+      case 'PUT diem/:id': store.moveSight(id, (await readJson(req)).place); break;
+      default: throw new HttpError(404, 'Không có chức năng này.');
+    }
+    return sendJson(req, res, 200, { ...adminState(), ...extra });
+  }
+
+  async function handle(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname;
+    if (path.startsWith('/api/quan-tri/')) return adminApi(req, res, path.slice('/api/quan-tri'.length));
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Phương thức không được hỗ trợ.');
+    if (path === '/') {
+      return sendHtml(req, res, 200, homePage({
+        ...page(), rooms: store.publicRooms(), sights: store.sights(), near: url.searchParams.get('gan'),
+      }));
+    }
+    const room = /^\/phong\/([a-f0-9]{10})(?:\/([a-z0-9-]+)(\/lich-trinh)?)?$/.exec(path);
+    if (room) return showRoom(req, res, url, room);
+    const photo = /^\/anh\/([a-f0-9]{24}\.(?:jpg|png|webp))$/.exec(path);
+    if (photo) return sendPhoto(req, res, photo[1]);
+    if (path === '/quan-tri') return sendHtml(req, res, 200, adminPage({ version }));
+    if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
+    if (path === '/robots.txt') return send(req, res, 200, 'User-agent: *\nDisallow: /quan-tri\nDisallow: /api/\n', { 'Content-Type': 'text/plain' });
+    if (files.has(path)) return sendStatic(req, res, files.get(path));
+    return notFound(req, res);
+  }
+
+  const server = createServer((req, res) => {
+    for (const [name, value] of Object.entries(SECURITY)) res.setHeader(name, value);
+    handle(req, res).catch((error) => {
+      const known = error instanceof InputError || error instanceof PlaceError || error instanceof ImageError;
+      const status = known ? 400 : error.status ?? 500;
+      if (status === 500) console.error(error);
+      if (res.headersSent) return res.destroy();
+      if (status === 413) res.setHeader('Connection', 'close');
+      sendJson(req, res, status, { error: status === 500 ? 'Máy chủ gặp lỗi. Hãy thử lại.' : error.message });
+    });
+  });
+  server.on('close', () => store.close());
+  return { server, store, adminEnabled: auth.enabled };
+}
+
+if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+  const { PORT = '3000', DATA_DIR = './data', ADMIN_PASSWORD, PUBLIC_URL = '', TRUST_PROXY } = process.env;
+  const { server, adminEnabled } = createApp({
+    dataDir: DATA_DIR,
+    adminPassword: ADMIN_PASSWORD,
+    publicUrl: PUBLIC_URL.replace(/\/+$/, ''),
+    trustProxy: TRUST_PROXY === '1',
+  });
+  if (!adminEnabled) console.warn(`Trang quản trị đang tắt: hãy đặt ADMIN_PASSWORD từ ${MIN_PASSWORD} ký tự trở lên trong .env.`);
+  server.listen(Number(PORT), () => console.log(`Web chạy ở cổng ${PORT}`));
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => { server.close(() => process.exit(0)); server.closeAllConnections(); });
+  }
+}
