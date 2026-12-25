@@ -4,7 +4,6 @@ import { createReadStream, readFileSync, readdirSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
-import { PUBLIC_STAYS, STAYS } from './lib/cho-o.js';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
 import { DEFAULT_TRIP, MAX_DAYS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
 import { createRoads } from './lib/duong-di.js';
@@ -264,7 +263,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   function sendRoads(req, res, url) {
     const [[kind, id] = [], ...rest] = url.searchParams;
     if (rest.length || !['phong', 'cho'].includes(kind)) throw new HttpError(400, 'Chỉ nhận mã phòng hoặc mã chỗ ở.');
-    const from = kind === 'phong' ? store.publicRoom(id)?.place : PUBLIC_STAYS.find((stay) => String(stay.ma) === id);
+    const from = kind === 'phong' ? store.publicRoom(id)?.place : store.publicStay(id);
     if (!from) throw new HttpError(404, 'Không tìm thấy chỗ ở này.');
     if (!tripLimit(clientIp(req))) throw new HttpError(429, 'Bạn xem đường quá nhiều lần. Hãy đợi vài phút.');
     return sendJson(req, res, 200, store.sights().map((sight) => ({
@@ -298,7 +297,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const extra = {};
     switch (`${method} ${kind}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {
       case 'GET du-lieu': break;
-      case 'GET cho-o/:id': extra.stay = STAYS.find((stay) => String(stay.ma) === id); found(extra.stay); break;
+      case 'GET cho-o/:id': extra.stay = store.adminStay(id); found(extra.stay); break;
       case 'PUT cai-dat': store.saveSettings(await readJson(req)); break;
       case 'POST phong': extra.id = store.createRoom(await readJson(req)); break;
       case 'PUT phong/:id': found(store.updateRoom(id, await readJson(req))); break;
@@ -331,7 +330,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path === '/api/chuyen-di') return sendTrip(req, res, url);
     if (path === '/api/duong-di') return sendRoute(req, res, url);
     if (path === '/api/cho-o' && maps.free) {
-      return sendJson(req, res, 200, PUBLIC_STAYS, { 'Cache-Control': 'public, max-age=3600' });
+      return sendJson(req, res, 200, store.publicStays(), { 'Cache-Control': 'public, max-age=300' });
     }
     if (path === '/ban-do') {
       // Nút "Vị trí của tôi". Vị trí của khách chỉ dùng trong trình duyệt, không gửi về máy chủ.

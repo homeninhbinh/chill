@@ -7,10 +7,10 @@ import { createApp } from '../server.js';
 
 const WEB = 'https://vi-du.vn';
 const HIDDEN = {
-  name: 'Phòng </script>Giấu', price: 500000, guests: 2, place: '20.24613, 105.92427', amenities: 'Wi-Fi',
-  address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', description: 'Phòng yên tĩnh.', published: true,
+  name: 'Nhà Của Bà Tư', price: 500000, guests: 2, place: '20.24613, 105.92427', amenities: 'Wi-Fi',
+  address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', description: 'Phòng </script>yên tĩnh.', published: true,
 };
-const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư'];
+const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư', 'Bà Tư', 'Ông Sáu', 'ba-tu'];
 
 let dir;
 let app;
@@ -26,9 +26,9 @@ before(async () => {
   base = `http://127.0.0.1:${app.server.address().port}`;
   const add = (input, options) => app.store.publicRoom(app.store.createRoom({ ...HIDDEN, ...input }, options)).url;
   urls.hidden = add({});
-  urls.shown = add({ name: 'Phòng Hiện', place: '20.22621, 105.93313' });
-  urls.sample = add({ name: 'Phòng Thử' }, { sample: true });
-  app.store.createRoom({ ...HIDDEN, name: 'Phòng Nháp', published: false });
+  urls.shown = add({ name: 'Nhà Trọ Ông Sáu', place: '20.22621, 105.93313' });
+  urls.sample = add({ name: 'Nhà Thử' }, { sample: true });
+  app.store.createRoom({ ...HIDDEN, name: 'Nhà Nháp', published: false });
 });
 after(() => {
   app.server.close();
@@ -62,7 +62,7 @@ test('phòng không lộ gì trong sitemap, llms.txt, dữ liệu có cấu trú
   }
   const offer = graph(await text(urls.hidden)).find((item) => item['@type'] === 'Offer');
   assert.equal(offer.price, 500000);
-  assert.equal(offer.itemOffered.name, HIDDEN.name);
+  assert.equal(offer.itemOffered.name, app.store.publicRooms().find((room) => room.url === urls.hidden).name);
   assert.equal(offer.itemOffered.geo, undefined);
   assert.equal(offer.itemOffered.address.streetAddress, undefined);
   assert.match(offer.itemOffered.description, /khoảng/);
@@ -73,7 +73,7 @@ test('phòng mẫu, phòng nháp và trang lỗi không vào kết quả tìm ki
   assert.match(await text(urls.sample), /name="robots" content="noindex"/);
   assert.match(await text('/di-choi/khong-co'), /name="robots" content="noindex"/);
   assert.equal((await fetch(`${base}/di-choi/khong-co`)).status, 404);
-  assert.ok(!JSON.stringify(graph(await text('/'))).includes('Phòng Thử'));
+  assert.ok(!JSON.stringify(graph(await text('/'))).includes('Nhà Thử'));
 });
 
 test('robots.txt cho đọc trang khách và chặn trang quản trị', async () => {

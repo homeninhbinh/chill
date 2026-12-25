@@ -180,7 +180,7 @@ const roomForm = {
         if (saved.id) view.roomId = saved.id;
       }, room.id ? 'Đã lưu phòng.' : 'Đã tạo phòng. Giờ hãy thêm ảnh.'),
     },
-    field('Tên phòng', 'name', room.name, { required: true, maxLength: 80, hint: 'Đừng dùng tên mà khách có thể tìm ra trên mạng.' }),
+    field('Tên thật', 'name', room.name, { required: true, maxLength: 80, hint: room.id ? `Chỉ bạn thấy. Khách thấy "${room.home}".` : 'Chỉ bạn thấy. Khách thấy một mã như "Home 001", web tự đặt khi bạn lưu.' }),
     el('div', { className: 'hang' },
       field('Giá một đêm (đồng)', 'price', room.price, { type: 'number', min: 1, step: 1, inputMode: 'numeric', hint: 'Để trống thì hiện "Hỏi giá qua Zalo".', oninput: showMoney }),
       field('Số khách tối đa', 'guests', room.guests, { type: 'number', min: 1, max: 100, inputMode: 'numeric' })),
@@ -232,7 +232,7 @@ function roomsTab() {
     if (room) {
       return [
         el('button', { type: 'button', className: 've', onclick: () => go({ tab: 'phong', roomId: null }) }, 'Về danh sách phòng'),
-        el('h1', {}, room.id ? room.name : 'Phòng mới'),
+        el('h1', {}, room.id ? room.home : 'Phòng mới'),
         room.id && photoList(room),
         roomForm.draw(room),
         room.id && deleteButton('Xoá phòng', async () => {
@@ -245,11 +245,12 @@ function roomsTab() {
   return [
     el('div', { className: 'dau-muc' }, el('h1', {}, 'Phòng'),
       el('button', { type: 'button', className: 'nut', onclick: () => go({ tab: 'phong', roomId: 'moi' }) }, 'Thêm phòng')),
+    codeLookup(),
     state.rooms.length === 0 && el('p', {}, 'Chưa có phòng nào. Bấm "Thêm phòng" để bắt đầu.'),
     el('ul', { className: 'ds' }, state.rooms.map((room) => el('li', {},
       el('button', { type: 'button', onclick: () => go({ tab: 'phong', roomId: room.id }) },
         room.photos[0] ? el('img', { src: `/anh/${room.photos[0].small ?? room.photos[0].file}`, alt: '' }) : el('span', { className: 'o-trong' }),
-        el('span', {}, el('b', {}, room.name),
+        el('span', {}, el('b', {}, `${room.home}: ${room.name}`),
           [room.published ? 'Đang hiện cho khách' : 'Chưa hiện cho khách', room.sample && 'phòng mẫu'].filter(Boolean).join(', ')))))),
   ];
 }
@@ -319,30 +320,34 @@ async function addDrafts() {
   say(`Đã thêm ${chosen.length} phòng nháp. Khách chưa thấy các phòng này.`);
 }
 
-// Khách nhắn "mã 217" thì tra ở đây ra tên và vị trí thật.
+// Khách nhắn "Home 217" thì tra ở đây ra tên và vị trí thật.
 function codeLookup() {
-  const input = el('input', { type: 'text', inputMode: 'numeric', name: 'ma', required: true, pattern: '\\s*\\d{1,4}\\s*', placeholder: '217' });
+  const input = el('input', { type: 'text', name: 'ma', required: true, autocomplete: 'off', placeholder: 'Home 217' });
   const result = el('div', { role: 'status' });
   const look = async (event) => {
     event.preventDefault();
     try {
-      const { stay } = await api('GET', `cho-o/${input.value.trim()}`);
+      const code = Number(/^\s*(?:home)?[\s-]*(\d{1,6})\s*$/i.exec(input.value)?.[1]);
+      if (!code) throw new Error('Hãy nhập mã như Home 217 hoặc 217.');
+      const posted = state.rooms.find((room) => room.code === code);
+      if (posted) return go({ tab: 'phong', roomId: posted.id });
+      const { stay } = await api('GET', `cho-o/${code}`);
       const place = `${stay.lat}, ${stay.lng}`;
       result.replaceChildren(
-        el('p', {}, el('b', {}, stay.ten), `, ${[stay.loai, stay.khu].filter(Boolean).join(', ')}`),
+        el('p', {}, el('b', {}, `${stay.home}: ${stay.ten}`), `, ${[stay.loai, stay.khu].filter(Boolean).join(', ')}`),
         el('p', { className: 'nut-hang' },
           el('a', { href: `https://www.google.com/maps/search/?api=1&query=${stay.lat},${stay.lng}`, target: '_blank', rel: 'noopener noreferrer' }, 'Mở vị trí trên Google Maps'),
           el('button', { type: 'button', className: 'nut', onclick: action(() => api('POST', 'phong', {
-            name: stay.ten, area: stay.khu, place, published: false, note: `Mã trên bản đồ: ${stay.ma}. Vị trí lấy từ dữ liệu mở, hãy hỏi lại chủ nhà.`,
+            name: stay.ten, area: stay.khu, place, published: false, note: 'Vị trí lấy từ dữ liệu mở, hãy hỏi lại chủ nhà.',
           }), 'Đã thêm vào phòng nháp. Khách chưa thấy.') }, 'Thêm vào phòng nháp')));
     } catch (error) {
       result.replaceChildren(el('p', { className: 'loi' }, error.message));
     }
   };
   return el('section', { className: 'tra-ma' },
-    el('h2', {}, 'Tra mã khách hỏi'),
-    el('p', {}, 'Trên bản đồ, khách chỉ thấy mã và khu vực gần đúng của các chỗ ở khác. Khách nhắn mã thì bạn tra ở đây.'),
-    el('form', { className: 'hang', onsubmit: look }, el('label', { className: 'o' }, el('span', {}, 'Mã chỗ ở'), input), el('button', { className: 'nut' }, 'Tra')),
+    el('h2', {}, 'Tra mã Home'),
+    el('p', {}, 'Khách chỉ thấy mã và khu vực gần đúng. Khách nhắn mã nào thì gõ vào đây để xem tên và vị trí thật.'),
+    el('form', { className: 'hang', onsubmit: look }, el('label', { className: 'o' }, el('span', {}, 'Mã khách nhắn'), input), el('button', { className: 'nut' }, 'Tra')),
     result);
 }
 
@@ -359,8 +364,6 @@ function placesTab() {
   });
   const head = [
     el('h1', {}, 'Chỗ ở khác'),
-    codeLookup(),
-    el('h2', {}, 'Thêm nhiều chỗ vào nháp'),
     el('p', {}, 'Đánh dấu những chỗ bạn đang hợp tác rồi thêm vào nháp. Khách chưa thấy gì cho tới khi bạn mở phòng và chọn cho khách xem.'),
     el('label', { className: 'tai-anh' }, places.all.length ? 'Mở danh sách khác' : 'Mở tệp danh sách', picker),
   ];

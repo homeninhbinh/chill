@@ -62,6 +62,12 @@ Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên x
 - `lib/diem-choi.js` giữ giá vé, giờ mở cửa và nguồn của chúng.
 - API chỉ nhận mã phòng và mã điểm. Đường tính từ vị trí đã làm tròn, không từ vị trí thật.
 
+### Mã Home
+
+Khách thấy mọi chỗ ở bằng mã như **Home 001**, kể cả trong đường dẫn, tiêu đề trang, sitemap và dữ liệu cho Google. Tên thật, địa chỉ, toạ độ và ghi chú chỉ có trong `/quan-tri`. Khách nhắn mã qua Zalo thì vào mục **Phòng**, gõ mã vào ô **Tra mã Home**.
+
+Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và không cấp lại cho chỗ khác. Mã của các chỗ trong `lib/cho-o.json` được xếp ngẫu nhiên và khác với `ma` trong tệp, vì tệp này công khai trên GitHub. Chỗ nào được đăng thành phòng thì giữ nguyên mã. Mất cơ sở dữ liệu là mất mã, nên hãy sao lưu.
+
 ### Dữ liệu bản đồ
 
 Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, nên trình duyệt của khách không gọi sang web khác. Dữ liệu chỉ có quanh Ninh Bình.
@@ -75,7 +81,7 @@ Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, n
 | Đường, sông, ruộng, tên xã, lưới đường xe máy | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
 | Hình nhà cửa | Overture Maps, gộp từ OpenStreetMap, Microsoft ML Buildings và Google Open Buildings, giấy phép ODbL |
 
-Các chỗ ở khác nằm trong `lib/cho-o.json`. Khách chỉ nhận mã, loại, khu và vị trí gần đúng qua `/api/cho-o`; tên và toạ độ thật không rời máy chủ. Khách nhắn mã qua Zalo thì vào `/quan-tri`, mục **Chỗ ở khác**, để tra. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp, giữ nguyên `ma` của các dòng khác. Các chỗ này không có trên bản đồ Google.
+Các chỗ ở khác nằm trong `lib/cho-o.json`. Khách chỉ nhận mã, loại, khu và vị trí gần đúng qua `/api/cho-o`; tên và toạ độ thật không rời máy chủ. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp, giữ nguyên `ma` của các dòng khác. Các chỗ này không có trên bản đồ Google.
 
 Trên điện thoại, bản đồ tải ô độ cao thưa hơn, vẽ tối đa ở độ nét 2x và tự giảm độ nét khi máy vẽ chậm. Khách bật tiết kiệm dữ liệu thì phải bấm nút mới tải bản đồ.
 

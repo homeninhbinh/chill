@@ -7,11 +7,11 @@ import { createApp } from '../server.js';
 
 const PASSWORD = 'mat-khau-thu-nghiem';
 const HIDDEN = {
-  name: 'Phòng <b>Giấu</b>', price: 500000, guests: 2, place: '20.24613, 105.92427',
+  name: 'Nhà Của Bà Tư', description: 'Có <b>ban công</b>.', price: 500000, guests: 2, place: '20.24613, 105.92427',
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
-const SHOWN = { ...HIDDEN, name: 'Phòng Hiện', place: '20.22621, 105.93313', note: 'Ghi chú kín' };
-const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư'];
+const SHOWN = { ...HIDDEN, name: 'Nhà Trọ Ông Sáu', place: '20.22621, 105.93313', note: 'Ghi chú kín' };
+const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư', 'Bà Tư', 'Ông Sáu', 'ba-tu'];
 const photo = readFileSync(new URL('../scripts/mau/room-deluxe-nho.webp', import.meta.url));
 
 let dir;
@@ -79,16 +79,39 @@ test('mọi phòng đều chỉ hiện khu vực, kể cả khi dữ liệu gử
   app.store.deleteRoom(id);
 });
 
+test('mọi phòng có mã Home riêng, mã không đổi và không cấp lại', async () => {
+  const [hidden, shown] = [ids.hidden, ids.shown].map((id) => app.store.publicRoom(id));
+  assert.match(hidden.name, /^Home \d{3,}$/);
+  assert.notEqual(hidden.name, shown.name);
+  assert.equal(hidden.url, `/phong/${ids.hidden}/${hidden.name.toLowerCase().replace(' ', '-')}`);
+  app.store.updateRoom(ids.hidden, { ...HIDDEN, name: 'Tên Mới Hẳn' });
+  assert.equal(app.store.publicRoom(ids.hidden).name, hidden.name);
+  app.store.updateRoom(ids.hidden, HIDDEN);
+
+  const first = app.store.createRoom(HIDDEN);
+  const { code } = app.store.publicRoom(first);
+  app.store.deleteRoom(first);
+  const second = app.store.createRoom(HIDDEN);
+  assert.ok(app.store.publicRoom(second).code > code);
+  app.store.deleteRoom(second);
+});
+
+test('không cho lưu khi phần khách đọc được có tên thật', async () => {
+  const response = await admin('POST', 'phong', { ...HIDDEN, description: 'Đến nhà của bà Tư chơi nhé.' });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /Tên thật/);
+});
+
 test('không cho đăng phòng khi mô tả có địa chỉ', async () => {
   const response = await admin('POST', 'phong', { ...HIDDEN, description: 'Nằm ở SỐ 7, ngõ bí mật.' });
   assert.equal(response.status, 400);
-  assert.match((await response.json()).error, /địa chỉ/);
+  assert.match((await response.json()).error, /Địa chỉ/);
 });
 
 test('nội dung do người dùng nhập được thoát ký tự', async () => {
   const page = await (await get(roomUrl(ids.hidden))).text();
-  assert.ok(page.includes('Phòng &lt;b&gt;Giấu&lt;/b&gt;'));
-  assert.ok(!page.includes('<b>Giấu'));
+  assert.ok(page.includes('Có &lt;b&gt;ban công&lt;/b&gt;.'));
+  assert.ok(!page.includes('<b>ban công'));
 });
 
 test('phòng chưa đăng và mã sai đều trả về 404', async () => {

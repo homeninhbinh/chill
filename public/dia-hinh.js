@@ -32,7 +32,8 @@ const arrange = () => tidy(document.querySelector('.bd-khung'), [...roomPins.val
 const empty = () => ({ type: 'geojson', data: collection([]) });
 // Phần bản đồ đang bị ô tìm kiếm và bảng thông tin che.
 const covered = () => (small ? { top: header.offsetHeight, bottom: Math.min(sheet.visible(), innerHeight * 0.46) } : {});
-const stayName = ({ loai, khu }) => `${loai || 'Chỗ ở'} khu ${khu}`;
+const homeName = ({ ma }) => `Home ${String(ma).padStart(3, '0')}`;
+const stayKind = ({ loai, khu }) => `${loai || 'Chỗ ở'} khu ${khu}`;
 
 const ROUND = { 'line-cap': 'round', 'line-join': 'round' };
 const lines = [
@@ -132,11 +133,10 @@ function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
   sheet.go(kind === 'tat-ca' ? 'thap' : 'giua');
   document.querySelector('.bd-trong').scrollTop = 0;
   if (kind === 'cho') {
-    const title = stayName(item);
-    node.querySelector('[data-cho-ten]').textContent = title;
-    node.querySelector('[data-cho-khu]').textContent = `Mã ${item.ma}`;
+    node.querySelector('[data-cho-ten]').textContent = homeName(item);
+    node.querySelector('[data-cho-khu]').textContent = stayKind(item);
     const ask = node.querySelector('[data-tin]');
-    if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${title}, mã ${item.ma}. Còn phòng trống không ạ?`;
+    if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${homeName(item)} (${stayKind(item)}). Còn phòng trống không ạ?`;
   }
   if (focus) node.querySelector('h1').focus({ preventScroll: true });
   // Nút quay lại của điện thoại sẽ đóng thẻ đang xem thay vì rời trang.
@@ -184,22 +184,23 @@ function setFilter(next) {
   drawSelection();
 }
 
-// Tìm trong điểm du lịch, phòng của web, và các chỗ ở theo loại, khu hoặc mã.
+// Tìm trong điểm du lịch, phòng của web, và các chỗ ở theo loại, khu hoặc mã như "Home 001".
 const searchable = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 function find() {
   const words = searchable(search.value).split(/\s+/).filter(Boolean);
   clearButton.hidden = !search.value;
   results.hidden = !words.length;
   if (!words.length) return;
-  const code = /^(?:ma\s*)?(\d+)$/.exec(searchable(search.value).trim())?.[1];
+  const code = /^(?:ma|home)?\s*0*(\d+)$/.exec(searchable(search.value).trim())?.[1];
+  const wanted = (item, text) => (code ? String(item.ma) === code : has(text));
   const has = (text) => words.every((word) => searchable(text).includes(word));
   const found = [
     ...data.sights.filter(({ name }) => has(name)).map((item) => ({ kind: 'diem', item, name: item.name, note: 'Chỗ chơi' })),
-    ...data.rooms.filter(({ name }) => has(name)).map((item) => ({ kind: 'phong', item, name: item.name, note: item.price })),
-    ...stays.filter((stay) => (code ? String(stay.ma) === code : has(stayName(stay)))).map((item) => ({ kind: 'cho', item, name: stayName(item), note: `Mã ${item.ma}` })),
+    ...data.rooms.filter((room) => wanted(room, room.name)).map((item) => ({ kind: 'phong', item, name: item.name, note: item.price })),
+    ...stays.filter((stay) => wanted(stay, stayKind(stay))).map((item) => ({ kind: 'cho', item, name: homeName(item), note: stayKind(item) })),
   ];
   const LIMIT = 20;
-  document.querySelector('[data-tim-bao]').textContent = !found.length ? 'Không thấy. Thử tên điểm chơi như Tam Cốc, hoặc loại chỗ ở như resort.'
+  document.querySelector('[data-tim-bao]').textContent = !found.length ? 'Không thấy. Thử tên điểm chơi như Tam Cốc, loại chỗ ở như resort, hoặc mã như Home 001.'
     : found.length > LIMIT ? `Có ${found.length} chỗ, đang hiện ${LIMIT} chỗ đầu.` : `Có ${found.length} chỗ.`;
   document.querySelector('[data-tim-ra]').replaceChildren(...found.slice(0, LIMIT).map(({ kind, item, name, note }) => {
     const button = Object.assign(document.createElement('button'), { type: 'button' });
@@ -236,9 +237,9 @@ addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); })
 addEventListener('popstate', () => { if (selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false }); });
 
 async function loadStays() {
-  const response = await fetch('/api/cho-o');
+  const response = await fetch(`/api/cho-o${VERSION}`);
   if (!response.ok) throw new Error(`cho-o: ${response.status}`);
-  stays = await response.json();
+  stays = (await response.json()).filter((stay) => !data.rooms.some((room) => room.ma === stay.ma));
 }
 
 async function open() {

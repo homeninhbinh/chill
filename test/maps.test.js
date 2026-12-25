@@ -4,16 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { DAILY_LIMITS, googleDay } from '../lib/google.js';
-import { STAYS, STAY_RADIUS_M, publicStays } from '../lib/cho-o.js';
+import { STAYS, STAY_RADIUS_M, homeName, publicStays } from '../lib/cho-o.js';
 import { distanceKm, publicPlace } from '../lib/geo.js';
 import { createApp } from '../server.js';
 
 const GOOGLE = { browserKey: 'KHOA-TRINH-DUYET', mapId: 'MA-BAN-DO', routesKey: 'KHOA-MAY-CHU' };
 const HIDDEN = {
-  name: 'Phòng Giấu', price: 500000, guests: 2, place: '20.24613, 105.92427',
+  name: 'Nhà Của Bà Tư', price: 500000, guests: 2, place: '20.24613, 105.92427',
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
-const SECRETS = /20\.24613|105\.92427|Bí Mật|Riêng Tư|KHOA-MAY-CHU/;
+const SECRETS = /Bà Tư|Ông Sáu|20\.24613|105\.92427|Bí Mật|Riêng Tư|KHOA-MAY-CHU/;
 const ROUTE = {
   distanceMeters: 2345, duration: '601s', warnings: [],
   polyline: { geoJsonLinestring: { coordinates: [[105.925, 20.245], [105.93, 20.25]] } },
@@ -50,7 +50,7 @@ beforeEach(async () => {
   app = await start(GOOGLE);
   base = `http://127.0.0.1:${app.server.address().port}`;
   ids.hidden = app.store.createRoom(HIDDEN);
-  ids.shown = app.store.createRoom({ ...HIDDEN, name: 'Phòng Hiện', place: '20.22621, 105.93313', note: '' });
+  ids.shown = app.store.createRoom({ ...HIDDEN, name: 'Nhà Trọ Ông Sáu', place: '20.22621, 105.93313', note: '' });
 });
 afterEach(() => stop(app));
 
@@ -153,7 +153,7 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
   assert.match(policy, /frame-ancestors 'self'/);
   const text = await response.text();
   assert.match(text, /dia-hinh\.js/);
-  assert.match(text, /Phòng Giấu/);
+  assert.match(text, new RegExp(app.store.publicRoom(id).name));
   assert.doesNotMatch(text, SECRETS);
   assert.doesNotMatch(text, /nonce|googleapis/);
 
@@ -171,21 +171,33 @@ test('chỗ ở khác chỉ ra ngoài với mã, loại, khu và vị trí gần
   const text = await (await get('/api/cho-o')).text();
   const shown = JSON.parse(text);
   assert.equal(shown.length, STAYS.length);
-  for (const [i, stay] of shown.entries()) {
-    const real = STAYS[i];
+  assert.equal(new Set(shown.map((stay) => stay.ma)).size, shown.length);
+  const codes = new Map();
+  for (const stay of shown) {
+    const real = STAYS.find((item) => item.ma === app.store.db.prepare('SELECT stay FROM codes WHERE code = ?').get(stay.ma).stay);
+    codes.set(real.ma, stay.ma);
     assert.deepEqual(Object.keys(stay), ['ma', 'loai', 'khu', 'lat', 'lng']);
-    assert.equal(stay.ma, real.ma);
     if (real.ten !== real.loai) assert.ok(!text.includes(real.ten), real.ten);
     assert.ok(distanceKm(stay, real) * 1000 < STAY_RADIUS_M, 'vòng tròn chứa chỗ thật');
   }
+  assert.ok(shown.filter((stay) => codes.get(stay.ma) === stay.ma).length < 50, 'mã không theo thứ tự trong tệp công khai');
   // Dời mọi chỗ thật về tâm ô lưới của nó mà dữ liệu cho khách không đổi, nên không suy ngược được.
-  assert.deepEqual(publicStays(STAYS.map((stay) => ({ ...stay, ...publicPlace(stay) }))), shown);
+  assert.deepEqual(publicStays(STAYS.map((stay) => ({ ...stay, ...publicPlace(stay) })), codes), shown);
 
-  const legs = await (await get('/api/duong-di?cho=1')).json();
+  // Đăng một chỗ thành phòng thì giữ mã, và chấm của nó nhường cho phòng.
+  const [real] = STAYS;
+  const id = app.store.createRoom({ name: real.ten, place: `${real.lat}, ${real.lng}`, published: true });
+  assert.equal(app.store.publicRoom(id).name, homeName(codes.get(real.ma)));
+  assert.equal(app.store.publicStays().length, STAYS.length - 1);
+  assert.ok(!app.store.publicStays().some((stay) => stay.ma === codes.get(real.ma)));
+  app.store.deleteRoom(id);
+  assert.deepEqual(app.store.publicStays(), shown);
+
+  const legs = await (await get(`/api/duong-di?cho=${shown[0].ma}`)).json();
   assert.deepEqual(Object.keys(legs[0]), ['id', 'km', 'minutes', 'line']);
   assert.equal(legs.length, 7);
   assert.equal((await get('/api/duong-di?cho=99999')).status, 404);
-  assert.equal((await get('/api/duong-di?cho=1&lat=20')).status, 400);
+  assert.equal((await get('/api/duong-di?cho=2&lat=20')).status, 400);
   assert.equal((await get('/api/quan-tri/cho-o/1')).status, 401);
 });
 
