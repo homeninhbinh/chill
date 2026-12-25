@@ -17,6 +17,8 @@ const MAX_JSON = 100 * 1024;
 
 const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
@@ -35,6 +37,15 @@ const SECURITY = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
+
+// Bản đồ miễn phí chỉ dùng tệp trên chính máy chủ này.
+const FREE_MAP_CSP = [
+  "default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'", "font-src 'self'",
+  "img-src 'self' blob: data:", "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
+].join('; ');
+
+// Các tệp đã nén sẵn, nén thêm chỉ tốn công.
+const PACKED = new Set(['.woff2', '.png', '.webp', '.jpg']);
 
 const MESSAGES = {
   500: 'Máy chủ gặp lỗi. Hãy thử lại.',
@@ -78,7 +89,7 @@ function loadStatic() {
     if (!type) continue;
     const data = readFileSync(join(PUBLIC_DIR, name));
     hash.update(data);
-    files.set(`/${name.replaceAll('\\', '/')}`, { type, data, gzip: extname(name) === '.woff2' ? null : gzipSync(data) });
+    files.set(`/${name.replaceAll('\\', '/')}`, { type, data, gzip: PACKED.has(extname(name)) ? null : gzipSync(data) });
   }
   return { files, version: hash.digest('hex').slice(0, 10) };
 }
@@ -92,7 +103,8 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   const mapLimit = createLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
   const routeLimit = createLimiter({ max: 10, windowMs: 10 * 60 * 1000 });
   const maps = {
-    overview: Boolean(google.browserKey),
+    // Điều khoản Google không cho đặt bản đồ của họ cạnh bản đồ khác, nên có khoá thì chỉ dùng Google.
+    free: !google.browserKey,
     room: Boolean(google.browserKey && google.mapId),
     routes: Boolean(google.routesKey),
   };
@@ -158,14 +170,14 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   }
 
   function sendMap(req, res, render) {
-    const nonce = randomBytes(16).toString('base64');
-    res.setHeader('Content-Security-Policy', mapCsp(nonce));
+    const nonce = maps.free ? null : randomBytes(16).toString('base64');
+    res.setHeader('Content-Security-Policy', nonce ? mapCsp(nonce) : FREE_MAP_CSP);
     return sendHtml(req, res, 200, render({ ...page(), nonce }));
   }
 
   // Trả khoá trình duyệt khi khách thật sự mở bản đồ và hôm nay còn lượt.
   function openMap(req, res, kind) {
-    const enabled = { 'ban-do-3d': maps.overview, 'ban-do': maps.room }[kind];
+    const enabled = { 'ban-do-3d': !maps.free, 'ban-do': maps.room }[kind];
     if (enabled === undefined) throw new HttpError(404, 'Không có bản đồ này.');
     if (!enabled) throw new HttpError(503, 'Bản đồ chưa được bật.');
     if ((req.headers['sec-fetch-site'] ?? 'same-origin') !== 'same-origin') throw new HttpError(403, 'Yêu cầu bị từ chối.');
@@ -246,7 +258,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const room = /^\/phong\/([a-f0-9]{10})(?:\/([a-z0-9-]+)(\/lich-trinh)?)?$/.exec(path);
     if (room) return showRoom(req, res, url, room);
     if (path === '/api/duong-di') return sendRoute(req, res, url);
-    if (path === '/ban-do' && maps.overview) {
+    if (path === '/ban-do') {
       return sendMap(req, res, (view) => overviewMapPage({
         ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'),
       }));

@@ -21,7 +21,7 @@
 .bd-anh img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
 .bd-km li, .bd-diem button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: .5rem 0; border: 0; border-bottom: 1px solid #ccd8d3; background: none; text-align: left; }
 .bd-km b, .bd-diem b { font-weight: 600; white-space: nowrap; }
-.bd-km li:first-child b, .bd-diem li:first-child b { padding: 0 .5rem; border-radius: 5px; background: var(--lua); }
+.bd-km li:first-child b, .bd-diem li:first-child [data-diem] b { padding: 0 .5rem; border-radius: 5px; background: var(--lua); }
 .bd-diem { margin-top: .6rem; }
 .bd-diem button { cursor: pointer; }
 .bd-diem [aria-pressed='true'] span { font-weight: 600; text-decoration: underline; text-decoration-color: var(--lua); text-decoration-thickness: 4px; text-underline-offset: .2em; }
@@ -59,4 +59,15 @@
   .ghim-phong .ghim-tron { width: 3rem; height: 3rem; border-width: 3px; }
   .ghim-an .ghim-tron { width: 2rem; height: 2rem; }
   .ghim-lon .ghim-tron { width: 4rem; height: 4rem; }
+}
+.maplibregl-marker.ghim-phong:not(.ghim-an) .ghim-tron { width: 3.2rem; height: 3.2rem; border-width: 3px; }
+.ghim-gon .ghim-chu { display: none; }
+
+/* Bản đồ miễn phí */
+.bd-ban-do .maplibregl-map { font: 400 .75rem/1.4 'Be Vietnam Pro', sans-serif; }
+.bd-ban-do .maplibregl-ctrl-attrib { color: var(--nuoc); font-size: .6875rem; }
+.bd-ban-do .maplibregl-cooperative-gesture-screen { font-size: 1.1rem; }
+.bd-diem [data-bay] b { font-size: 1.05rem; }
+@media (max-width: 46rem) {
+  .maplibregl-marker.ghim-phong:not(.ghim-an) .ghim-tron { width: 2.6rem; height: 2.6rem; }
 }

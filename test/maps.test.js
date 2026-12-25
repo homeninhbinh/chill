@@ -131,22 +131,44 @@ test('chỉ trang bản đồ mở CSP cho Google', async () => {
   assert.doesNotMatch(policy, /unsafe-inline/);
 });
 
-test('thiếu khoá thì trang vẫn chạy và không mời mở bản đồ', async () => {
+test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', async () => {
   stop(app);
   app = await start({});
   base = `http://127.0.0.1:${app.server.address().port}`;
-  const id = app.store.createRoom({ ...HIDDEN, exact: true });
+  assert.match(await (await get('/')).text(), /<iframe src="\/ban-do"/, 'chưa có phòng vẫn hiện bản đồ điểm du lịch');
+  assert.match(await (await get('/ban-do')).text(), /data-bay="tam-coc"/);
+
+  const id = app.store.createRoom(HIDDEN);
   const { url } = app.store.publicRoom(id);
-  for (const path of ['/', url]) {
-    const response = await get(path);
-    assert.equal(response.status, 200);
-    const text = await response.text();
-    assert.doesNotMatch(text, /data-khung/);
-    assert.match(text, /km/);
-  }
-  assert.equal((await get('/ban-do')).status, 404);
+  assert.match(await (await get(url)).text(), new RegExp(`<iframe src="/ban-do\\?phong=${id}"`));
+
+  const response = await get(`/ban-do?phong=${id}`);
+  const policy = response.headers.get('content-security-policy');
+  assert.doesNotMatch(policy, /google|unsafe|https:/);
+  assert.match(policy, /worker-src 'self'/);
+  assert.match(policy, /frame-ancestors 'self'/);
+  const text = await response.text();
+  assert.match(text, /dia-hinh\.js/);
+  assert.match(text, /Phòng Giấu/);
+  assert.doesNotMatch(text, SECRETS);
+  assert.doesNotMatch(text, /nonce|googleapis/);
+
   assert.equal((await get(`/ban-do/${id}`)).status, 404);
   assert.equal((await get('/api/mo/ban-do', { method: 'POST' })).status, 503);
+  assert.equal((await get('/api/mo/ban-do-3d', { method: 'POST' })).status, 503);
   assert.equal((await get(`/api/duong-di?phong=${id}&diem=tam-coc`)).status, 503);
   assert.equal(calls.length, 0);
+});
+
+test('tệp của bản đồ miễn phí nằm trên máy chủ này', async () => {
+  for (const [path, type] of [
+    ['/dia-hinh.js', 'text/javascript'], ['/maplibre/maplibre-gl.mjs', 'text/javascript'],
+    ['/maplibre/maplibre-gl-worker.mjs', 'text/javascript'], ['/ban-do-nen/duong.json', 'application/json'],
+    ['/ban-do-nen/song.json', 'application/json'], ['/ban-do-nen/noi.json', 'application/json'],
+    ['/ban-do-nen/anh/10/812/452.webp', 'image/webp'], ['/ban-do-nen/dia-hinh/10/812/452.png', 'image/png'],
+  ]) {
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.ok(response.headers.get('content-type').startsWith(type), path);
+  }
 });

@@ -43,14 +43,39 @@ Luôn vào `/quan-tri` qua HTTPS, vì mật khẩu được gửi qua mạng.
 2. Mục **Điểm du lịch**: dán toạ độ đúng cho các điểm có nhãn vàng "Toạ độ gần đúng", rồi tải ảnh nếu có.
 3. Mục **Phòng**: xoá phòng mẫu và thêm phòng thật.
 
-## Google Maps
+## Bản đồ địa hình 3D
 
-Web nhúng hai bản đồ của Google, và chỉ tải khi khách bấm nút:
+Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Bản đồ hiện ở trang chủ và trang phòng, có mọi điểm du lịch và mọi phòng. Bấm một phòng thì hiện ảnh và khoảng cách đường chim bay tới từng điểm.
 
-- Trang chủ: địa hình 3D với mọi phòng và điểm du lịch. Bấm một phòng thì hiện ảnh và khoảng cách.
+Mọi tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, nên trình duyệt của khách không gọi sang web khác. Dữ liệu chỉ có quanh Ninh Bình.
+
+| Phần | Nguồn |
+| --- | --- |
+| Thư viện vẽ | [MapLibre GL JS](https://maplibre.org) 6.23.1, giấy phép BSD |
+| Ảnh vệ tinh | Copernicus Sentinel-2, chụp ngày 27/4/2024, đã chỉnh màu |
+| Độ cao | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) của Tilezen Joerd |
+| Đường, sông, tên xã | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
+
+Dòng ghi nguồn ở góc bản đồ là bắt buộc, đừng xoá.
+
+Muốn làm mới dữ liệu:
+
+```bash
+cd scripts/ban-do-nen
+pip install -r requirements.txt
+python tai-overture.py /tmp/overture
+python ve-duong-song.py /tmp/overture ../../public/ban-do-nen
+python cat-anh-dia-hinh.py ../../public/ban-do-nen
+```
+
+## Google Maps, không bắt buộc
+
+Khi `.env` có `GOOGLE_MAPS_BROWSER_KEY`, web chuyển hẳn sang bản đồ Google và chỉ tải khi khách bấm nút:
+
+- Trang chủ: địa hình 3D với mọi phòng và điểm du lịch.
 - Trang phòng: bản đồ thường. Bấm một điểm du lịch thì hiện đường đi xe máy, số km và số phút.
 
-Thiếu khoá, hết lượt hoặc Google lỗi thì ảnh phòng, khoảng cách và nút Zalo vẫn dùng bình thường.
+Hết lượt hoặc Google lỗi thì ảnh phòng, khoảng cách và nút Zalo vẫn dùng bình thường.
 
 ### Tạo khoá
 
@@ -110,9 +135,11 @@ Kho GitHub này công khai. Không đưa `.env` hoặc thư mục `data` lên kh
 | `lib/auth.js` | Đăng nhập, giới hạn số lần thử |
 | `Caddyfile` | HTTPS cho tên miền |
 | `public/` | Giao diện khách và trang quản trị |
-| `public/ban-do.js` | Bản đồ 3D và bản đồ phòng |
+| `public/dia-hinh.js` | Bản đồ địa hình 3D miễn phí |
+| `public/ban-do.js` | Bản đồ Google |
+| `public/ghim.js` | Ghim và vòng tròn dùng chung cho hai bản đồ |
 | `google/` | Kiểu bản đồ để tải lên Google Cloud |
-| `scripts/` | Phòng mẫu và sao lưu |
+| `scripts/` | Phòng mẫu, sao lưu, cài đặt và tạo dữ liệu bản đồ |
 
 ## Kiểm tra
 
