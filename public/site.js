@@ -75,3 +75,24 @@ if (form) {
       ? 'Đã sao chép.' : 'Chưa sao chép được. Hãy giữ vào tin nhắn để chép.';
   });
 }
+
+for (const frame of document.querySelectorAll('[data-khung]')) {
+  const link = frame.querySelector('[data-mo]');
+  link.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    const map = document.createElement('iframe');
+    map.src = link.href;
+    map.title = link.dataset.mo;
+    map.allow = 'fullscreen';
+    const full = document.createElement('a');
+    full.className = 'toan-man';
+    full.href = link.href;
+    full.target = '_blank';
+    full.textContent = 'Mở bản đồ toàn màn hình';
+    frame.classList.add('dang-mo');
+    frame.replaceChildren(map);
+    frame.after(full);
+    map.focus();
+  });
+}

@@ -1,14 +1,15 @@
 import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, readFileSync, readdirSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
 import { PlaceError } from './lib/geo.js';
+import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
 import { ImageError } from './lib/images.js';
 import { InputError, openStore } from './lib/store.js';
-import { adminPage, homePage, messagePage, planFragment, roomPage } from './lib/views.js';
+import { adminPage, homePage, messagePage, overviewMapPage, planFragment, roomMapPage, roomPage } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
 const MAX_IMAGE = 15 * 1024 * 1024;
@@ -28,11 +29,16 @@ const TYPES = {
 const SECURITY = {
   'Content-Security-Policy': [
     "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'",
-    "img-src 'self' blob:", "connect-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
+    "img-src 'self' blob:", "connect-src 'self'", "frame-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
   ].join('; '),
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+const MESSAGES = {
+  500: 'Máy chủ gặp lỗi. Hãy thử lại.',
+  502: 'Chưa xem được đường đi lúc này.',
 };
 
 class HttpError extends Error {
@@ -77,13 +83,22 @@ function loadStatic() {
   return { files, version: hash.digest('hex').slice(0, 10) };
 }
 
-export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy = false }) {
+export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy = false, google = {}, fetchImpl = fetch }) {
   const store = openStore(dataDir);
   const auth = createAuth(adminPassword, { secure: publicUrl.startsWith('https://') });
   const { files, version } = loadStatic();
   const loginLimit = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
 
-  const page = () => ({ settings: store.settings(), publicUrl, version });
+  const mapLimit = createLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
+  const routeLimit = createLimiter({ max: 10, windowMs: 10 * 60 * 1000 });
+  const maps = {
+    overview: Boolean(google.browserKey),
+    room: Boolean(google.browserKey && google.mapId),
+    routes: Boolean(google.routesKey),
+  };
+  const take = (kind) => store.takeQuota(kind, DAILY_LIMITS[kind], googleDay());
+
+  const page = () => ({ settings: store.settings(), publicUrl, version, maps });
   const clientIp = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim())
     || req.socket.remoteAddress;
 
@@ -142,6 +157,39 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     return sendHtml(req, res, 200, plan ? planFragment(view).toString() : roomPage(view));
   }
 
+  function sendMap(req, res, render) {
+    const nonce = randomBytes(16).toString('base64');
+    res.setHeader('Content-Security-Policy', mapCsp(nonce));
+    return sendHtml(req, res, 200, render({ ...page(), nonce }));
+  }
+
+  // Trả khoá trình duyệt khi khách thật sự mở bản đồ và hôm nay còn lượt.
+  function openMap(req, res, kind) {
+    const enabled = { 'ban-do-3d': maps.overview, 'ban-do': maps.room }[kind];
+    if (enabled === undefined) throw new HttpError(404, 'Không có bản đồ này.');
+    if (!enabled) throw new HttpError(503, 'Bản đồ chưa được bật.');
+    if ((req.headers['sec-fetch-site'] ?? 'same-origin') !== 'same-origin') throw new HttpError(403, 'Yêu cầu bị từ chối.');
+    if (!mapLimit(clientIp(req))) throw new HttpError(429, 'Bạn mở bản đồ quá nhiều lần. Hãy đợi vài phút.');
+    if (!take(kind)) throw new HttpError(429, 'Hôm nay bản đồ đã hết lượt xem.');
+    return sendJson(req, res, 200, { key: google.browserKey, mapId: google.mapId });
+  }
+
+  // Chỉ nhận mã phòng và mã điểm du lịch. Điểm đi lấy từ vị trí công khai của phòng.
+  async function sendRoute(req, res, url) {
+    if ([...url.searchParams.keys()].sort().join() !== 'diem,phong') throw new HttpError(400, 'Chỉ nhận mã phòng và mã điểm du lịch.');
+    const room = store.publicRoom(url.searchParams.get('phong'));
+    const sight = room?.sights.find((item) => item.id === url.searchParams.get('diem'));
+    if (!sight) throw new HttpError(404, 'Không tìm thấy phòng hoặc điểm du lịch này.');
+    if (!maps.routes) throw new HttpError(503, 'Chỉ đường chưa được bật.');
+    if (!routeLimit(clientIp(req))) throw new HttpError(429, 'Bạn xem đường quá nhiều lần. Hãy đợi vài phút.');
+    const route = await findRoute({
+      key: google.routesKey, from: room.place, to: sight, fetchImpl, take: () => take('duong-di'),
+    });
+    if (!route) throw new HttpError(404, 'Google không tìm thấy đường tới điểm này.');
+    if (route.full) throw new HttpError(429, 'Hôm nay đã hết lượt chỉ đường.');
+    return sendJson(req, res, 200, { ...route, approximate: !room.place.exact });
+  }
+
   function adminState() {
     return { rooms: store.adminRooms(), sights: store.sights(), settings: store.settings() };
   }
@@ -188,6 +236,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname;
     if (path.startsWith('/api/quan-tri/')) return adminApi(req, res, path.slice('/api/quan-tri'.length));
+    if (req.method === 'POST' && path.startsWith('/api/mo/')) return openMap(req, res, path.slice('/api/mo/'.length));
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Phương thức không được hỗ trợ.');
     if (path === '/') {
       return sendHtml(req, res, 200, homePage({
@@ -196,6 +245,17 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     }
     const room = /^\/phong\/([a-f0-9]{10})(?:\/([a-z0-9-]+)(\/lich-trinh)?)?$/.exec(path);
     if (room) return showRoom(req, res, url, room);
+    if (path === '/api/duong-di') return sendRoute(req, res, url);
+    if (path === '/ban-do' && maps.overview) {
+      return sendMap(req, res, (view) => overviewMapPage({
+        ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'),
+      }));
+    }
+    const roomMap = /^\/ban-do\/([a-f0-9]{10})$/.exec(path);
+    if (roomMap && maps.room) {
+      const shown = store.publicRoom(roomMap[1]);
+      if (shown) return sendMap(req, res, (view) => roomMapPage({ ...view, room: shown }));
+    }
     const photo = /^\/anh\/([a-f0-9]{24}\.(?:jpg|png|webp))$/.exec(path);
     if (photo) return sendPhoto(req, res, photo[1]);
     if (path === '/quan-tri') return sendHtml(req, res, 200, adminPage({ version }));
@@ -209,11 +269,12 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     for (const [name, value] of Object.entries(SECURITY)) res.setHeader(name, value);
     handle(req, res).catch((error) => {
       const known = error instanceof InputError || error instanceof PlaceError || error instanceof ImageError;
-      const status = known ? 400 : error.status ?? 500;
+      const status = known ? 400 : error instanceof RouteError ? 502 : error.status ?? 500;
+      if (status === 502) console.error(`Routes API: ${error.message}`);
       if (status === 500) console.error(error);
       if (res.headersSent) return res.destroy();
       if (status === 413) res.setHeader('Connection', 'close');
-      sendJson(req, res, status, { error: status === 500 ? 'Máy chủ gặp lỗi. Hãy thử lại.' : error.message });
+      sendJson(req, res, status, { error: MESSAGES[status] ?? error.message });
     });
   });
   server.on('close', () => store.close());
@@ -222,11 +283,13 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const { PORT = '3000', DATA_DIR = './data', ADMIN_PASSWORD, PUBLIC_URL = '', TRUST_PROXY } = process.env;
+  const { GOOGLE_MAPS_BROWSER_KEY, GOOGLE_MAP_ID, GOOGLE_ROUTES_SERVER_KEY } = process.env;
   const { server, adminEnabled } = createApp({
     dataDir: DATA_DIR,
     adminPassword: ADMIN_PASSWORD,
     publicUrl: PUBLIC_URL.replace(/\/+$/, ''),
     trustProxy: TRUST_PROXY === '1',
+    google: { browserKey: GOOGLE_MAPS_BROWSER_KEY, mapId: GOOGLE_MAP_ID, routesKey: GOOGLE_ROUTES_SERVER_KEY },
   });
   if (!adminEnabled) console.warn(`Trang quản trị đang tắt: hãy đặt ADMIN_PASSWORD từ ${MIN_PASSWORD} ký tự trở lên trong .env.`);
   server.listen(Number(PORT), () => console.log(`Web chạy ở cổng ${PORT}`));

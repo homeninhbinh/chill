@@ -33,6 +33,39 @@ Trang quản trị cần HTTPS khi chạy thật, vì mật khẩu được gử
 2. Mục **Điểm du lịch**: dán toạ độ đúng cho các điểm có nhãn vàng "Toạ độ gần đúng", rồi tải ảnh nếu có.
 3. Mục **Phòng**: xoá phòng mẫu và thêm phòng thật.
 
+## Google Maps
+
+Web nhúng hai bản đồ của Google, và chỉ tải khi khách bấm nút:
+
+- Trang chủ: địa hình 3D với mọi phòng và điểm du lịch. Bấm một phòng thì hiện ảnh và khoảng cách.
+- Trang phòng: bản đồ thường. Bấm một điểm du lịch thì hiện đường đi xe máy, số km và số phút.
+
+Thiếu khoá, hết lượt hoặc Google lỗi thì ảnh phòng, khoảng cách và nút Zalo vẫn dùng bình thường.
+
+### Tạo khoá
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/), tạo dự án, gắn tài khoản thanh toán, rồi bật **Maps JavaScript API** và **Routes API**.
+2. Vào **Google Maps Platform → Keys & Credentials**, tạo hai khoá:
+   - `GOOGLE_MAPS_BROWSER_KEY`: giới hạn **Websites** là `https://tenmien.vn`, chỉ cho Maps JavaScript API.
+   - `GOOGLE_ROUTES_SERVER_KEY`: giới hạn **IP addresses** là IP của VPS, chỉ cho Routes API.
+3. Vào **Map Styles → Create style → JSON**, tải tệp `google/kieu-ban-do.json` lên, bấm **Customize**, **Save**, đặt tên rồi **Save** lần nữa.
+4. Vào **Map Management → Create map ID**, chọn **JavaScript** và **Vector**. Ở mục **Map styles**, gắn kiểu vừa tạo. Chép mã vào `GOOGLE_MAP_ID`.
+5. Tự điền ba giá trị vào `.env`, rồi chạy lại `docker compose up -d`.
+
+Muốn thử trên máy mình, tạo một khoá trình duyệt riêng cho `http://localhost:3000`.
+
+### Hạn mức
+
+| Lượt gọi | Miễn phí mỗi tháng | Web tự dừng mỗi ngày ở |
+| --- | --- | --- |
+| Bản đồ thường | 10.000 | 320 |
+| Bản đồ 3D | 5.000 | 160 |
+| Đường đi | 1.000 (xe máy) | 32 |
+
+Vào **Google Maps Platform → Quotas** và đặt cùng các mức này, để Google cũng chặn khi khoá bị dùng ngoài web. Cảnh báo ngân sách trong Billing chỉ gửi email, không tự chặn chi phí.
+
+Web chỉ lưu số lượt đã dùng trong ngày. Quãng đường, thời gian và đường đi không được lưu, vì điều khoản của Google không cho phép.
+
 ## Sao lưu trước khi cập nhật
 
 ```bash
@@ -63,8 +96,11 @@ Kho GitHub này công khai. Không đưa `.env` hoặc thư mục `data` lên kh
 | `lib/store.js` | SQLite, tệp ảnh, dữ liệu cho khách xem |
 | `lib/images.js` | Kiểm tra ảnh và xoá thông tin ẩn |
 | `lib/views.js`, `lib/html.js` | HTML |
+| `lib/google.js` | Hạn mức, CSP trang bản đồ, gọi Routes API |
 | `lib/auth.js` | Đăng nhập, giới hạn số lần thử |
 | `public/` | Giao diện khách và trang quản trị |
+| `public/ban-do.js` | Bản đồ 3D và bản đồ phòng |
+| `google/` | Kiểu bản đồ để tải lên Google Cloud |
 | `scripts/` | Phòng mẫu và sao lưu |
 
 ## Kiểm tra
@@ -72,9 +108,5 @@ Kho GitHub này công khai. Không đưa `.env` hoặc thư mục `data` lên kh
 ```bash
 node --test
 ```
-
-## Chưa có trong bản này
-
-Google Maps, bản đồ địa hình 3D và chỉ đường xe máy thuộc giai đoạn 2.
 
 Phông chữ Phudu và Be Vietnam Pro dùng giấy phép SIL Open Font License, xem trong `public/fonts`.

@@ -1,0 +1,62 @@
+/* Trang bản đồ, thường nằm trong khung ở trang chủ hoặc trang phòng */
+.bd { height: 100dvh; overflow: hidden; font-size: 1rem; line-height: 1.5; }
+.bd-hai { display: grid; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); height: 100%; }
+.bd-ban-do { position: relative; min-height: 0; background: var(--nuoc); color: #fff; }
+.bd-ban-do > :not(#bd-bao) { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bd-bao { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; margin: 0; padding: 1.5rem; text-align: center; background: var(--nuoc); }
+#bd-bao:empty { display: none; }
+.bd-bang { min-height: 0; overflow-y: auto; padding: 1rem 1.1rem 1.5rem; }
+.bd h1 { font-size: 1.6rem; }
+.bd h1:focus { outline: none; }
+.bd h2 { margin-top: 1.1rem; font-size: 1.15rem; }
+.bd .ghi { margin-top: .6rem; }
+.bd-phong { display: grid; margin-top: .75rem; }
+.bd-phong button { display: flex; align-items: center; gap: .9rem; width: 100%; padding: .5rem 0; border: 0; border-bottom: 1px solid #ccd8d3; background: none; text-align: left; cursor: pointer; }
+.bd-phong img, .bd-phong button > span:empty { width: 4rem; height: 4rem; border-radius: 50%; object-fit: cover; background: var(--da); }
+.bd-phong b { display: block; font-weight: 600; }
+.bd-phong .gia b { display: inline; }
+.bd-ve { padding: 0 0 .5rem; border: 0; background: none; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
+.bd-anh { display: flex; gap: 6px; margin: .8rem -1.1rem 0; padding: 0 1.1rem; overflow-x: auto; scroll-snap-type: x proximity; }
+.bd-anh li { flex: 0 0 min(78%, 17rem); scroll-snap-align: center; }
+.bd-anh img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
+.bd-km li, .bd-diem button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: .5rem 0; border: 0; border-bottom: 1px solid #ccd8d3; background: none; text-align: left; }
+.bd-km b, .bd-diem b { font-weight: 600; white-space: nowrap; }
+.bd-km li:first-child b, .bd-diem li:first-child b { padding: 0 .5rem; border-radius: 5px; background: var(--lua); }
+.bd-diem { margin-top: .6rem; }
+.bd-diem button { cursor: pointer; }
+.bd-diem [aria-pressed='true'] span { font-weight: 600; text-decoration: underline; text-decoration-color: var(--lua); text-decoration-thickness: 4px; text-underline-offset: .2em; }
+.bd-duong:not(:empty) { margin-top: .8rem; padding: .8rem 1rem; border-radius: 10px; background: #fff; }
+.bd-duong b { font-size: 1.25rem; font-weight: 600; }
+.bd-duong p { font-size: .9375rem; }
+.bd-nut { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.1rem; margin-top: 1rem; }
+.bd-giau { margin-top: 1rem; font-weight: 600; }
+
+/* Ghim trên bản đồ */
+.ghim { display: grid; justify-items: center; gap: 3px; font: 600 .8125rem/1.25 'Be Vietnam Pro', sans-serif; color: var(--nuoc); text-align: center; cursor: pointer; }
+.ghim-tron { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border: 2px solid #fff; border-radius: 50%; background: #1d4a45; box-shadow: 0 1px 5px rgb(0 0 0 / .45); object-fit: cover; }
+.ghim-tron svg { width: 60%; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.ghim-chu { max-width: 9rem; padding: .1rem .45rem; border-radius: 5px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+.ghim-chu b { display: block; font-weight: 600; color: var(--ngoc); }
+.ghim-gan .ghim-tron { width: 3.6rem; height: 3.6rem; border: 3px solid var(--lua); }
+.ghim-gan .ghim-chu { background: var(--lua); }
+.ghim-gan .ghim-chu b { color: var(--nuoc); }
+.ghim-phong .ghim-tron { width: 4rem; height: 4rem; border: 4px solid var(--lua); }
+.ghim-phong .ghim-chu { background: var(--nuoc); color: #fff; }
+.ghim-phong .ghim-chu b { color: var(--lua); font-weight: 400; }
+.ghim-an .ghim-chu { display: none; }
+.ghim-an .ghim-tron { width: 2.6rem; height: 2.6rem; border-width: 3px; }
+.ghim-lon .ghim-tron { width: 5.5rem; height: 5.5rem; border-width: 5px; }
+
+@media (min-width: 46rem) {
+  .bd-hai { grid-template: 1fr / 1fr minmax(18rem, 24rem); }
+  .bd-bang { padding: 1.4rem 1.5rem 2rem; }
+}
+
+@media (max-width: 45.99rem) {
+  .ghim { font-size: .75rem; }
+  .ghim-tron { width: 2rem; height: 2rem; }
+  .ghim-gan .ghim-tron { width: 2.6rem; height: 2.6rem; }
+  .ghim-phong .ghim-tron { width: 3rem; height: 3rem; border-width: 3px; }
+  .ghim-an .ghim-tron { width: 2rem; height: 2rem; }
+  .ghim-lon .ghim-tron { width: 4rem; height: 4rem; }
+}

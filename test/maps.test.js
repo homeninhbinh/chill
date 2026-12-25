@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, afterEach, before, beforeEach, test } from 'node:test';
+import { DAILY_LIMITS, googleDay } from '../lib/google.js';
+import { createApp } from '../server.js';
+
+const GOOGLE = { browserKey: 'KHOA-TRINH-DUYET', mapId: 'MA-BAN-DO', routesKey: 'KHOA-MAY-CHU' };
+const HIDDEN = {
+  name: 'Phòng Giấu', price: 500000, guests: 2, place: '20.24613, 105.92427', exact: false,
+  address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
+};
+const SECRETS = /20\.24613|105\.92427|Bí Mật|Riêng Tư|KHOA-MAY-CHU/;
+const ROUTE = {
+  distanceMeters: 2345, duration: '601s', warnings: [],
+  polyline: { geoJsonLinestring: { coordinates: [[105.925, 20.245], [105.93, 20.25]] } },
+};
+
+let dir;
+let count = 0;
+let app;
+let base;
+let calls;
+let answer;
+const ids = {};
+
+async function start(google) {
+  const started = createApp({
+    dataDir: join(dir, String(count++)), google,
+    fetchImpl: async (url, options) => {
+      calls.push({ url, headers: options.headers, body: JSON.parse(options.body) });
+      return answer(calls.at(-1).body);
+    },
+  });
+  await new Promise((resolve) => started.server.listen(0, '127.0.0.1', resolve));
+  return started;
+}
+const stop = ({ server }) => { server.close(); server.closeAllConnections(); };
+const get = (path, options) => fetch(base + path, options);
+const reply = (routes, status = 200) => new Response(JSON.stringify({ routes }), { status });
+
+before(() => { dir = mkdtempSync(join(tmpdir(), 'ban-do-')); });
+after(() => rmSync(dir, { recursive: true, force: true }));
+beforeEach(async () => {
+  calls = [];
+  answer = () => reply([ROUTE]);
+  app = await start(GOOGLE);
+  base = `http://127.0.0.1:${app.server.address().port}`;
+  ids.hidden = app.store.createRoom(HIDDEN);
+  ids.shown = app.store.createRoom({ ...HIDDEN, name: 'Phòng Hiện', place: '20.22621, 105.93313', exact: true, note: '' });
+});
+afterEach(() => stop(app));
+
+test('trang bản đồ không lộ vị trí thật, địa chỉ, ghi chú hay khoá máy chủ', async () => {
+  app.store.deleteRoom(ids.shown);
+  for (const path of ['/ban-do', `/ban-do?phong=${ids.hidden}`, `/ban-do/${ids.hidden}`, `/api/duong-di?phong=${ids.hidden}&diem=tam-coc`]) {
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    assert.doesNotMatch(JSON.stringify([...response.headers]) + await response.text(), SECRETS, path);
+  }
+  const page = await (await get(`/ban-do/${ids.hidden}`)).text();
+  assert.doesNotMatch(page, /google\.com\/maps/);
+  assert.match(page, /Nhắn Zalo để nhận địa chỉ chính xác/);
+});
+
+test('gửi cho Google vị trí đã làm tròn của phòng giấu vị trí', async () => {
+  const route = await (await get(`/api/duong-di?phong=${ids.hidden}&diem=tam-coc`)).json();
+  assert.deepEqual(calls[0].body.origin.location.latLng, { latitude: 20.245, longitude: 105.925 });
+  assert.equal(calls[0].body.travelMode, 'TWO_WHEELER');
+  assert.equal(calls[0].headers['X-Goog-Api-Key'], 'KHOA-MAY-CHU');
+  assert.deepEqual([route.mode, route.meters, route.minutes, route.approximate], ['xe-may', 2345, 10, true]);
+});
+
+test('API đường đi từ chối mã sai và toạ độ tuỳ ý, không gọi Google', async () => {
+  const draft = app.store.createRoom({ ...HIDDEN, published: false });
+  for (const [query, status] of [
+    ['phong=0000000000&diem=tam-coc', 404], [`phong=${ids.shown}&diem=khong-co`, 404], [`phong=${draft}&diem=tam-coc`, 404],
+    [`phong=${ids.shown}`, 400], ['', 400], [`phong=${ids.shown}&diem=tam-coc&lat=20.1&lng=105.9`, 400],
+    [`phong=${ids.shown}&diem=20.1,105.9`, 404], [`phong=${ids.shown}&diem=tam-coc&diem=trang-an`, 400],
+  ]) assert.equal((await get(`/api/duong-di?${query}`)).status, status, query);
+  assert.equal(calls.length, 0);
+});
+
+test('không có đường xe máy thì dùng ô tô, ghi rõ và trừ hai lượt', async () => {
+  answer = (body) => reply(body.travelMode === 'DRIVE' ? [ROUTE] : []);
+  const route = await (await get(`/api/duong-di?phong=${ids.shown}&diem=tam-coc`)).json();
+  assert.equal(route.mode, 'o-to');
+  assert.equal(route.approximate, false);
+  assert.equal(calls.length, 2);
+});
+
+test('hết hạn mức trong ngày thì ngừng gọi Google', async () => {
+  for (let i = 0; i < DAILY_LIMITS['duong-di']; i++) assert.ok(app.store.takeQuota('duong-di', DAILY_LIMITS['duong-di'], googleDay()));
+  const response = await get(`/api/duong-di?phong=${ids.shown}&diem=tam-coc`);
+  assert.equal(response.status, 429);
+  assert.match((await response.json()).error, /hết lượt/);
+  assert.equal(calls.length, 0);
+  assert.ok(app.store.takeQuota('duong-di', 1, '2099-01-01'), 'ngày mới được tính lại từ đầu');
+});
+
+test('giới hạn số lần xem đường theo IP', async () => {
+  const codes = [];
+  for (let i = 0; i < 11; i++) codes.push((await get(`/api/duong-di?phong=${ids.shown}&diem=tam-coc`)).status);
+  assert.deepEqual([codes[9], codes[10]], [200, 429]);
+});
+
+test('Google lỗi thì báo nhẹ nhàng, không lộ chi tiết', async () => {
+  answer = () => reply([], 403);
+  const response = await get(`/api/duong-di?phong=${ids.shown}&diem=tam-coc`);
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), { error: 'Chưa xem được đường đi lúc này.' });
+});
+
+test('khoá trình duyệt chỉ trả về khi mở bản đồ từ chính web này', async () => {
+  for (const path of ['/', '/ban-do', `/ban-do/${ids.shown}`]) {
+    assert.doesNotMatch(await (await get(path)).text(), /KHOA-TRINH-DUYET/);
+  }
+  const open = (site) => get('/api/mo/ban-do', { method: 'POST', headers: { 'Sec-Fetch-Site': site } });
+  assert.deepEqual(await (await open('same-origin')).json(), { key: 'KHOA-TRINH-DUYET', mapId: 'MA-BAN-DO' });
+  assert.equal((await open('cross-site')).status, 403);
+});
+
+test('chỉ trang bản đồ mở CSP cho Google', async () => {
+  const csp = async (path) => (await get(path)).headers.get('content-security-policy');
+  const url = app.store.publicRoom(ids.shown).url;
+  for (const path of ['/', url, '/quan-tri']) assert.doesNotMatch(await csp(path), /google|unsafe/);
+  const policy = await csp('/ban-do');
+  assert.match(policy, /googleapis\.com/);
+  assert.match(policy, /frame-ancestors 'self'/);
+  assert.doesNotMatch(policy, /unsafe-inline/);
+});
+
+test('thiếu khoá thì trang vẫn chạy và không mời mở bản đồ', async () => {
+  stop(app);
+  app = await start({});
+  base = `http://127.0.0.1:${app.server.address().port}`;
+  const id = app.store.createRoom({ ...HIDDEN, exact: true });
+  const { url } = app.store.publicRoom(id);
+  for (const path of ['/', url]) {
+    const response = await get(path);
+    assert.equal(response.status, 200);
+    const text = await response.text();
+    assert.doesNotMatch(text, /data-khung/);
+    assert.match(text, /km/);
+  }
+  assert.equal((await get('/ban-do')).status, 404);
+  assert.equal((await get(`/ban-do/${id}`)).status, 404);
+  assert.equal((await get('/api/mo/ban-do', { method: 'POST' })).status, 503);
+  assert.equal((await get(`/api/duong-di?phong=${id}&diem=tam-coc`)).status, 503);
+  assert.equal(calls.length, 0);
+});
