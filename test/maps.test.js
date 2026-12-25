@@ -140,7 +140,12 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
 
   const id = app.store.createRoom(HIDDEN);
   const { url } = app.store.publicRoom(id);
-  assert.match(await (await get(url)).text(), new RegExp(`<iframe src="/ban-do\\?phong=${id}"`));
+  assert.match(await (await get(url)).text(), new RegExp(`<iframe src="/ban-do\\?phong=${id}&amp;gon=1"`));
+
+  const only = await (await get(`/ban-do?phong=${id}&gon=1`)).text();
+  assert.doesNotMatch(only, SECRETS);
+  assert.doesNotMatch(only, /bd-bang/, 'bản đồ trong trang phòng không lặp lại bảng thông tin');
+  assert.match(await (await get('/ban-do?gan=tam-coc')).text(), /"near":"tam-coc"/);
 
   const response = await get(`/ban-do?phong=${id}`);
   const policy = response.headers.get('content-security-policy');

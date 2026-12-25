@@ -261,6 +261,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path === '/ban-do') {
       return sendMap(req, res, (view) => overviewMapPage({
         ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'),
+        near: url.searchParams.get('gan'), only: maps.free && url.searchParams.has('gon'),
       }));
     }
     const roomMap = /^\/ban-do\/([a-f0-9]{10})$/.exec(path);
@@ -272,7 +273,11 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (photo) return sendPhoto(req, res, photo[1]);
     if (path === '/quan-tri') return sendHtml(req, res, 200, adminPage({ version }));
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
-    if (path === '/robots.txt') return send(req, res, 200, 'User-agent: *\nDisallow: /quan-tri\nDisallow: /api/\n', { 'Content-Type': 'text/plain' });
+    if (path === '/robots.txt') return send(req, res, 200, `User-agent: *\nDisallow: /quan-tri\nDisallow: /api/\n${publicUrl && `Sitemap: ${publicUrl}/sitemap.xml\n`}`, { 'Content-Type': 'text/plain' });
+    if (path === '/sitemap.xml' && publicUrl) {
+      const urls = ['/', ...store.publicRooms().map((shown) => shown.url)].map((link) => `<url><loc>${publicUrl}${link}</loc></url>`);
+      return send(req, res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>\n`, { 'Content-Type': 'application/xml' });
+    }
     if (files.has(path)) return sendStatic(req, res, files.get(path));
     return notFound(req, res);
   }

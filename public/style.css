@@ -246,3 +246,5 @@ button, input, textarea { font: inherit; color: inherit; }
 .toan-man { display: inline-block; margin-top: .7rem; font-weight: 600; text-underline-offset: .3em; }
 .vi-tri .khung-bd p { color: #fff; max-width: none; }
 .vi-tri .khung-bd { margin-top: 3.5rem; }
+.vi-tri-dau .khung-bd { margin-top: 1.8rem; }
+.vi-tri-dau iframe { height: min(60dvh, 27rem); }

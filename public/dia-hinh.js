@@ -76,6 +76,9 @@ function mapStyle() {
   };
 }
 
+// Trang chủ đang xếp theo điểm nào thì bản đồ mở ngay tại điểm đó.
+const nearSight = data.sights.find((sight) => sight.id === data.near);
+
 const START = (() => {
   const lats = data.sights.map((sight) => sight.lat);
   const lngs = data.sights.map((sight) => sight.lng);
@@ -83,16 +86,17 @@ const START = (() => {
 })();
 
 // Đưa máy quay tới khung chứa đủ các điểm, nhìn nghiêng để thấy núi.
-function look(bounds, { instant = false } = {}) {
+function look(bounds, { instant = false, maxZoom = 14 } = {}) {
   const padding = small ? { top: 70, bottom: 30, left: 45, right: 45 } : { top: 110, bottom: 60, left: 90, right: 90 };
-  const camera = map.cameraForBounds(bounds, { padding, bearing: -15, maxZoom: 14 });
+  const camera = map.cameraForBounds(bounds, { padding, bearing: -15, maxZoom });
   const view = { center: camera.center, zoom: camera.zoom, bearing: -15, pitch: 55 };
   if (instant || reducedMotion) map.jumpTo(view);
   else map.flyTo({ ...view, duration: 1600 });
 }
 
-// Nhãn nào đè lên nhãn quan trọng hơn thì chỉ còn hình tròn.
+// Nhãn nào đè lên nhãn quan trọng hơn, hoặc bị mép bản đồ cắt, thì chỉ còn hình tròn.
 function tidy() {
+  const edge = box.getBoundingClientRect();
   const taken = [];
   const items = [...roomPins.values(), ...sightPins.values()]
     .sort((a, b) => b.rank - a.rank);
@@ -102,12 +106,14 @@ function tidy() {
   for (const { node, rank, text } of boxes) {
     if (!text.width) continue;
     const covered = rank < 15 && boxes.some((other) => other.node !== node && hits(text, other.circle));
-    if (covered || taken.some((other) => hits(text, other))) node.classList.add('ghim-gon');
+    const cut = text.left < edge.left || text.right > edge.right || text.top < edge.top || text.bottom > edge.bottom;
+    if (covered || cut || taken.some((other) => hits(text, other))) node.classList.add('ghim-gon');
     else taken.push(text);
   }
 }
 
 function select(id, { focus = true } = {}) {
+  if (!list) return;
   selected = id;
   const room = data.rooms.find((item) => item.id === id);
   list.hidden = Boolean(room);
@@ -139,6 +145,7 @@ function show(room, options) {
   }
   map.getSource('noi_diem').setData(collection(room ? data.sights.map((sight) =>
     feature('LineString', [lngLat(room.place), lngLat(sight)], { gan: sight.id === room.sights[0].id })) : []));
+  if (!room && nearSight) return look([lngLat(nearSight), lngLat(nearSight)], { ...options, maxZoom: 13.3 });
   if (!room) return look(START, options);
   const bounds = new library.LngLatBounds(lngLat(room.place), lngLat(room.place));
   for (const near of room.sights.slice(0, small ? 2 : 4)) bounds.extend(lngLat(data.sights.find((sight) => sight.id === near.id)));
