@@ -295,20 +295,21 @@ button, input, textarea { font: inherit; color: inherit; }
 
 .o-dau { padding: 3.5rem 0 1rem; background: var(--da); }
 .o-dau .ds-phong { padding-bottom: 3rem; }
-.o-dau-hai { display: grid; gap: 2.5rem; padding: 0 var(--le) 3rem; }
+.o-dau-hai { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; padding: 0 var(--le) 3rem; }
 .o-dau-hai .ds-phong { grid-template-columns: 1fr; margin-top: 1.4rem; padding: 0; }
 .o-dau-hai > div > h2 + p { margin-top: .5rem; }
 .phong-khac { padding: 0 var(--le) 1.4rem; font-size: 1.6rem; }
 .hoi-phong h2 { margin: 0; font-size: 1.5rem; }
 .hoi-phong { scroll-margin-top: 1rem; }
-.hoi-tin { display: grid; gap: .8rem; }
+/* Tin nhắn có đường link dài: không cho nó đẩy rộng cả trang. */
+.hoi-tin { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
 .hoi-ngay { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
 .hoi-ngay label { font-size: .9375rem; font-weight: 600; min-width: 0; }
 .hoi-ngay input { display: block; width: 100%; min-width: 0; margin-top: .25rem; padding: .55rem .6rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; font-weight: 400; }
 .tam-tinh { font-weight: 600; }
 .tam-tinh:empty { display: none; }
 .hoi-tin .tin { margin-top: 0; }
-.hoi-tin .tin textarea { font-size: .9375rem; line-height: 1.5; field-sizing: content; min-height: 9rem; }
+.hoi-tin .tin textarea { font-size: .9375rem; line-height: 1.5; field-sizing: content; overflow-wrap: anywhere; min-height: 9rem; }
 .hoi-tin .ghi { margin-top: 0; }
 .thuoc-km small { display: block; font-size: .875rem; font-weight: 400; }
 
