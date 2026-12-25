@@ -121,12 +121,50 @@ function filePicker(label, { multiple = false, onFiles }) {
   return el('label', { className: 'tai-anh' }, caption, input);
 }
 
+// Tiện nghi hay gặp: bấm để thêm hoặc bỏ một dòng, đỡ phải gõ trên điện thoại.
+const COMMON = ['Điều hoà', 'Nước nóng', 'Wi-Fi', 'Ban công', 'Chỗ đỗ xe', 'Cho thuê xe máy', 'Xe đạp miễn phí', 'Bữa sáng', 'Bể bơi', 'Bếp nấu ăn'];
+function amenityChips() {
+  const box = el('div', { className: 'chon-nhanh', role: 'group', ariaLabel: 'Tiện nghi hay gặp' });
+  const input = () => box.closest('form').elements.amenities;
+  const lines = () => input().value.split('\n').map((line) => line.trim()).filter(Boolean);
+  const mark = () => {
+    const current = lines();
+    for (const chip of box.children) chip.setAttribute('aria-pressed', current.includes(chip.textContent));
+  };
+  box.append(...COMMON.map((name) => el('button', { type: 'button', onclick: () => {
+    const current = lines();
+    input().value = (current.includes(name) ? current.filter((line) => line !== name) : [...current, name]).join('\n');
+    mark();
+  } }, name)));
+  queueMicrotask(() => { mark(); input().addEventListener('input', mark); });
+  return box;
+}
+
+// Đứng tại chỗ ở, bấm một nút là điền toạ độ.
+function hereButton() {
+  const note = el('small', { role: 'status' });
+  const button = el('button', { type: 'button', className: 'phu', onclick: () => {
+    note.textContent = 'Đang tìm vị trí';
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      button.closest('form').elements.place.value = `${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`;
+      note.textContent = `Đã điền, sai số khoảng ${Math.round(coords.accuracy)} m. Bấm lưu để giữ lại.`;
+    }, () => { note.textContent = 'Không lấy được vị trí. Hãy bật định vị và cho phép trang này dùng.'; }, { enableHighAccuracy: true, timeout: 20000 });
+  } }, 'Lấy vị trí đang đứng');
+  return navigator.geolocation && el('div', { className: 'o' }, button, note);
+}
+
 function field(label, name, value, { type = 'text', hint, secret, ...props } = {}) {
   const tag = type === 'textarea' ? 'textarea' : 'input';
   return el('label', { className: 'o' },
     el('span', {}, label, secret && el('em', {}, 'Khách không thấy')),
     el(tag, { name, value: value ?? '', ...(tag === 'input' && { type }), ...props }),
     hint && el('small', {}, hint));
+}
+
+// Giá có nhiều số 0, nên đọc lại cho dễ kiểm tra.
+function showMoney({ currentTarget }) {
+  const value = Number(currentTarget.value);
+  currentTarget.closest('label').querySelector('small').textContent = value ? `${value.toLocaleString('vi-VN')}đ một đêm` : 'Để trống thì hiện "Hỏi giá qua Zalo".';
 }
 
 const roomForm = {
@@ -147,24 +185,27 @@ const roomForm = {
     },
     field('Tên phòng', 'name', room.name, { required: true, maxLength: 80, hint: 'Nếu giấu vị trí, đừng dùng tên mà khách có thể tìm ra trên mạng.' }),
     el('div', { className: 'hang' },
-      field('Giá một đêm (đồng)', 'price', room.price, { type: 'number', min: 1, step: 1, inputMode: 'numeric', hint: 'Để trống thì hiện "Hỏi giá qua Zalo".' }),
-      field('Số khách tối đa', 'guests', room.guests, { type: 'number', min: 1, max: 100 })),
+      field('Giá một đêm (đồng)', 'price', room.price, { type: 'number', min: 1, step: 1, inputMode: 'numeric', hint: 'Để trống thì hiện "Hỏi giá qua Zalo".', oninput: showMoney }),
+      field('Số khách tối đa', 'guests', room.guests, { type: 'number', min: 1, max: 100, inputMode: 'numeric' })),
     el('div', { className: 'hang' },
       field('Giường', 'beds', room.beds, { maxLength: 80, placeholder: '1 giường đôi' }),
       field('Khu vực', 'area', room.area, { maxLength: 80, placeholder: 'Gần Tam Cốc' })),
     field('Mô tả', 'description', room.description, { type: 'textarea', rows: 5, maxLength: 5000 }),
-    field('Tiện nghi', 'amenities', room.amenities, { type: 'textarea', rows: 4, maxLength: 2000, hint: 'Mỗi dòng một tiện nghi.' }),
+    el('div', { className: 'o' },
+      field('Tiện nghi', 'amenities', room.amenities, { type: 'textarea', rows: 4, maxLength: 2000, hint: 'Mỗi dòng một tiện nghi. Bấm các nút dưới đây để thêm nhanh.' }),
+      amenityChips()),
     el('fieldset', {},
       el('legend', {}, 'Vị trí'),
       radio('0', 'Giấu vị trí', 'Khách chỉ thấy khoảng cách gần đúng, không thấy địa chỉ.'),
       radio('1', 'Hiện vị trí', 'Khách thấy địa chỉ và nút mở Google Maps chỉ đường.'),
-      field('Toạ độ hoặc đường dẫn Google Maps', 'place', room.place, { placeholder: '20.2298, 105.9342', hint: 'Trên Google Maps, bấm chuột phải vào chỗ ở rồi bấm dòng toạ độ để chép.' }),
+      field('Toạ độ hoặc đường dẫn Google Maps', 'place', room.place, { placeholder: '20.2298, 105.9342', hint: 'Điện thoại: mở Google Maps, giữ ngón tay vào chỗ ở rồi chép dãy số hiện ra. Máy tính: bấm chuột phải vào chỗ ở rồi bấm dòng toạ độ.' }),
+      hereButton(),
       field('Địa chỉ', 'address', room.address, { maxLength: 300, secret: !room.exact })),
     field('Ghi chú riêng', 'note', room.note, { type: 'textarea', rows: 3, maxLength: 5000, secret: true }),
     el('label', { className: 'chon' },
       el('input', { type: 'checkbox', name: 'published', checked: room.published }),
       el('span', {}, el('b', {}, 'Cho khách xem phòng này'), 'Bỏ chọn thì phòng chỉ nằm trong trang quản trị.')),
-    el('div', { className: 'nut-hang' },
+    el('div', { className: 'nut-hang luu' },
       el('button', { className: 'nut' }, room.id ? 'Lưu phòng' : 'Tạo phòng'),
       room.id && room.published && el('a', { href: room.url, target: '_blank' }, 'Xem như khách')));
   },

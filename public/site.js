@@ -27,6 +27,15 @@ if (gallery && viewer?.showModal) {
   viewer.querySelector('[data-lui]').addEventListener('click', () => show(current - 1));
   viewer.querySelector('[data-toi]').addEventListener('click', () => show(current + 1));
   viewer.querySelector('[data-dong]').addEventListener('click', () => viewer.close());
+  // Vuốt ngang để đổi ảnh. Đang phóng to bằng hai ngón thì để trình duyệt lo.
+  let startX = null;
+  viewer.addEventListener('touchstart', ({ touches }) => { startX = touches.length === 1 ? touches[0].clientX : null; }, { passive: true });
+  viewer.addEventListener('touchend', ({ changedTouches }) => {
+    if (startX === null || visualViewport.scale > 1) return;
+    const moved = changedTouches[0].clientX - startX;
+    if (Math.abs(moved) > 50) show(current + (moved < 0 ? 1 : -1));
+    startX = null;
+  }, { passive: true });
   viewer.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowLeft') show(current - 1);
     if (event.key === 'ArrowRight') show(current + 1);

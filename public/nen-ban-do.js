@@ -7,7 +7,8 @@ export const GOLD = '#f2b705';
 export const small = innerWidth < 736;
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Vùng có dữ liệu trong public/ban-do-nen: [tây, nam, đông, bắc].
-const AREA = [105.46875, 19.97334, 106.17188, 20.63279];
+// Hai khung nằm lọt trong các ô đã cắt một chút, để không gọi nhầm ô kế bên.
+const AREA = [105.4689, 19.9735, 106.1717, 20.6326];
 const DETAIL = [105.79840, 20.13850, 106.03990, 20.36520];
 
 export const collection = (features) => ({ type: 'FeatureCollection', features });
@@ -23,7 +24,8 @@ export const names = (id, source, filter, layout, paint) => ({
 function mapStyle({ rooms, sights, sources, lines = [], dots = [] }) {
   const file = (path) => `${location.origin}/ban-do-nen/${path}${VERSION}`;
   const byRank = (...widths) => ['match', ['get', 'c'], 3, widths[0], 2, widths[1], 1, widths[2], widths[3]];
-  const heights = { type: 'raster-dem', encoding: 'terrarium', tiles: [file('dia-hinh/{z}/{x}/{y}.png')], tileSize: 256, minzoom: 8, maxzoom: 12, bounds: AREA };
+  // Màn hình nhỏ dùng ô độ cao thưa hơn một bậc: tải ít hơn nhiều, núi vẫn rõ khi bay gần.
+  const heights = { type: 'raster-dem', encoding: 'terrarium', tiles: [file('dia-hinh/{z}/{x}/{y}.webp')], tileSize: small ? 512 : 256, minzoom: 8, maxzoom: 12, bounds: AREA };
   const alongLine = { 'symbol-placement': 'line', 'text-pitch-alignment': 'viewport' };
   return {
     version: 8,
@@ -75,6 +77,33 @@ export function boundsOf(points) {
   return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
 }
 
+// Máy yếu vẽ giật khi bản đồ chuyển động thì giảm độ nét, để kéo và bay mượt hơn.
+function easeSlowPhone(map) {
+  let frames = 0;
+  let slow = 0;
+  let last = 0;
+  const watch = () => {
+    const now = performance.now();
+    const gap = now - last;
+    last = now;
+    if (gap > 500) return;
+    frames += 1;
+    if (gap > 45) slow += 1;
+    if (frames < 40) return;
+    if (slow > 20) {
+      map.setPixelRatio(1);
+      map.off('render', watch);
+    }
+    frames = 0;
+    slow = 0;
+  };
+  if (map.getPixelRatio() > 1) map.on('render', watch);
+}
+
+// Khách bật tiết kiệm dữ liệu hoặc đang dùng mạng rất chậm thì không tự tải bản đồ.
+const network = navigator.connection;
+export const askFirst = Boolean(network?.saveData || /2g/.test(network?.effectiveType ?? ''));
+
 export async function openMap({ box, bounds, cooperative, ...content }) {
   if (!document.querySelector('link[href^="/maplibre/"]')) {
     const css = document.createElement('link');
@@ -92,6 +121,7 @@ export async function openMap({ box, bounds, cooperative, ...content }) {
   const map = new library.Map({
     container: holder, style: mapStyle(content), bounds, pitch: 55, bearing: -15,
     minZoom: 10, maxZoom: 15.5, maxPitch: 75, maxBounds: AREA, renderWorldCopies: false,
+    pixelRatio: Math.min(devicePixelRatio, 2),
     cooperativeGestures: cooperative, attributionControl: false,
     locale: {
       'Map.Title': 'Bản đồ địa hình Ninh Bình', 'Marker.Title': 'Điểm trên bản đồ',
@@ -102,15 +132,14 @@ export async function openMap({ box, bounds, cooperative, ...content }) {
       'CooperativeGesturesHandler.MobileHelpText': 'Dùng hai ngón tay để di chuyển bản đồ',
     },
   });
-  map.addControl(new library.NavigationControl({ visualizePitch: true }), 'top-right');
+  map.addControl(new library.NavigationControl({ visualizePitch: true, showCompass: !small }), 'top-right');
   map.addControl(new library.AttributionControl({
     compact: small,
     customAttribution: 'Đường, sông © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> | Ảnh: Copernicus Sentinel 2024 đã chỉnh sửa | Độ cao: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen Joerd</a>',
   }));
-  await new Promise((resolve, reject) => {
-    map.once('load', resolve);
-    setTimeout(() => reject(new Error('Bản đồ tải quá lâu.')), 30000);
-  });
+  // Kiểu bản đồ xong là vẽ được đường và ghim. Ảnh vệ tinh hiện dần sau đó, khách không phải chờ hết.
+  await new Promise((resolve) => { map.once('style.load', resolve); });
+  easeSlowPhone(map);
   // Màn hình nhỏ: dòng ghi nguồn hiện đủ lúc đầu rồi thu về nút chữ i để không che bản đồ.
   if (small) setTimeout(() => {
     const credit = box.querySelector('.maplibregl-ctrl-attrib');

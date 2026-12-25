@@ -2,11 +2,9 @@
 // Dữ liệu trong trang chỉ có vị trí công khai: phòng giấu vị trí đã được làm tròn từ máy chủ.
 
 const VERSION = new URL(import.meta.url).search;
-const { pin } = await import(`/ghim.js${VERSION}`);
-const {
+const [{ pin }, { sendToZalo }, {
   GOLD, boundsOf, collection, feature, lngLat, look, names, openMap, reducedMotion, settled, small, stackLevels, tidy,
-} = await import(`/nen-ban-do.js${VERSION}`);
-const { sendToZalo } = await import(`/zalo.js${VERSION}`);
+}] = await Promise.all(['/ghim.js', '/zalo.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
 const box = document.getElementById('ban-do');
@@ -190,9 +188,10 @@ async function open() {
   });
   map.on('moveend', arrange);
   show(data.rooms.find((room) => room.id === selected), { instant: true });
+  status.textContent = '';
+  arrange();
   await settled(map);
   arrange();
-  status.textContent = '';
 }
 
 open().catch((error) => {

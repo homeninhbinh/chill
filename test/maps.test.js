@@ -178,7 +178,7 @@ test('tệp của bản đồ miễn phí nằm trên máy chủ này', async ()
     ['/dia-hinh.js', 'text/javascript'], ['/maplibre/maplibre-gl.mjs', 'text/javascript'],
     ['/maplibre/maplibre-gl-worker.mjs', 'text/javascript'], ['/ban-do-nen/duong.json', 'application/json'],
     ['/ban-do-nen/song.json', 'application/json'], ['/ban-do-nen/cho-o.json', 'application/json'], ['/ban-do-nen/noi.json', 'application/json'],
-    ['/ban-do-nen/anh/10/812/452.webp', 'image/webp'], ['/ban-do-nen/dia-hinh/10/812/452.png', 'image/png'],
+    ['/ban-do-nen/anh/10/812/452.webp', 'image/webp'], ['/ban-do-nen/dia-hinh/10/812/452.webp', 'image/webp'],
   ]) {
     const response = await get(path);
     assert.equal(response.status, 200, path);

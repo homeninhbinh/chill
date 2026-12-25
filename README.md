@@ -74,6 +74,8 @@ Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, n
 
 Chấm trắng là các chỗ ở khác, lấy từ `public/ban-do-nen/cho-o.json`. Bấm vào thì hiện tên và nút Zalo của web, không hiện số của chỗ đó. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp này. Chấm trắng ẩn khi khách đang xem một phòng, và không có trên bản đồ Google.
 
+Trên điện thoại, bản đồ tải ô độ cao thưa hơn, vẽ tối đa ở độ nét 2x và tự giảm độ nét khi máy vẽ chậm. Khách bật tiết kiệm dữ liệu thì phải bấm nút mới tải bản đồ.
+
 Dòng ghi nguồn ở góc bản đồ là bắt buộc, đừng xoá.
 
 Muốn làm mới dữ liệu:

@@ -16,7 +16,7 @@ from rasterio.enums import Resampling
 from rasterio.transform import from_bounds
 from rasterio.vrt import WarpedVRT
 
-# Đổi hai vùng này thì đổi cả AREA và DETAIL trong public/dia-hinh.js.
+# Đổi hai vùng này thì đổi cả AREA và DETAIL trong public/nen-ban-do.js.
 WIDE = (105.48, 19.98, 106.16, 20.62)
 DETAIL = (105.80, 20.14, 106.03, 20.35)
 ZOOMS = [(z, WIDE) for z in range(8, 12)] + [(z, DETAIL) for z in range(12, 15)]
@@ -69,7 +69,7 @@ def height(t):
     # Làm tròn tới 1 m để tệp nhỏ đi. 32768 là mực nước biển trong kiểu mã hoá terrarium.
     metres = np.maximum(np.round(pixels[..., 0] * 256 + pixels[..., 1] + pixels[..., 2] / 256), 32768).astype('int32')
     packed = np.stack([metres // 256, metres % 256, np.zeros_like(metres)], -1).astype('uint8')
-    Image.fromarray(packed).save(tile_path('dia-hinh', t.z, t.x, t.y, 'png'), optimize=True)
+    Image.fromarray(packed).save(tile_path('dia-hinh', t.z, t.x, t.y, 'webp'), lossless=True, quality=75, exact=True)
 
 
 opened = [rasterio.open(url) for url in SCENES]

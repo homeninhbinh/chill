@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, readFileSync, readdirSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
 import { DEFAULT_TRIP, MAX_DAYS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
 import { createRoads } from './lib/duong-di.js';
@@ -87,6 +87,8 @@ async function readJson(req) {
   return value;
 }
 
+const brotli = (data) => brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } });
+
 function loadStatic() {
   const files = new Map();
   const hash = createHash('sha256');
@@ -95,7 +97,7 @@ function loadStatic() {
     if (!type) continue;
     const data = readFileSync(join(PUBLIC_DIR, name));
     hash.update(data);
-    files.set(`/${name.replaceAll('\\', '/')}`, { type, data, gzip: PACKED.has(extname(name)) ? null : gzipSync(data) });
+    files.set(`/${name.replaceAll('\\', '/')}`, { type, data, packed: PACKED.has(extname(name)) ? null : { br: brotli(data), gzip: gzipSync(data) } });
   }
   return { files, version: hash.digest('hex').slice(0, 10) };
 }
@@ -142,14 +144,15 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   }));
 
   function sendStatic(req, res, file) {
-    const gzip = file.gzip && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
-    const data = gzip ? file.gzip : file.data;
+    const accepted = req.headers['accept-encoding'] ?? '';
+    const encoding = file.packed && ['br', 'gzip'].find((name) => new RegExp(`\\b${name}\\b`).test(accepted));
+    const data = encoding ? file.packed[encoding] : file.data;
     res.writeHead(200, {
       'Content-Type': file.type,
       'Content-Length': data.length,
       'Cache-Control': req.url.includes('?v=') || file.type === 'font/woff2' ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
       Vary: 'Accept-Encoding',
-      ...(gzip && { 'Content-Encoding': 'gzip' }),
+      ...(encoding && { 'Content-Encoding': encoding }),
     });
     res.end(req.method === 'HEAD' ? undefined : data);
   }
@@ -328,7 +331,11 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     }
     const photo = /^\/anh\/([a-f0-9]{24}\.(?:jpg|png|webp))$/.exec(path);
     if (photo) return sendPhoto(req, res, photo[1]);
-    if (path === '/quan-tri') return sendHtml(req, res, 200, adminPage({ version }));
+    if (path === '/quan-tri') {
+      // Nút "Lấy vị trí đang đứng" khi thêm phòng.
+      res.setHeader('Permissions-Policy', SECURITY['Permissions-Policy'].replace('geolocation=()', 'geolocation=(self)'));
+      return sendHtml(req, res, 200, adminPage({ version }));
+    }
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
     if (path === '/cam-nang') return sendHtml(req, res, 200, guidePage({ ...page(), sights: store.sights() }));
     if (path === '/lich-trinh') return sendHtml(req, res, 200, tripPage({ ...page(), sights: store.sights() }));

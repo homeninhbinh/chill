@@ -2,10 +2,9 @@
 // phòng gợi ý và tin nhắn đổi theo. Không có tệp này thì biểu mẫu vẫn gửi lên máy chủ bình thường.
 
 const VERSION = new URL(import.meta.url).search;
-const { pin } = await import(`/ghim.js${VERSION}`);
-const {
-  boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, settled, small, stackLevels, tidy,
-} = await import(`/nen-ban-do.js${VERSION}`);
+const [{ pin }, {
+  askFirst, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, settled, small, stackLevels, tidy,
+}] = await Promise.all([import(`/ghim.js${VERSION}`), import(`/nen-ban-do.js${VERSION}`)]);
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
 const section = document.querySelector('[data-chuyen]');
@@ -248,18 +247,31 @@ async function open() {
   }
   map.on('moveend', () => { if (!flight) arrange(); });
   drawTrip({ instant: true });
+  status.textContent = '';
+  arrange();
+  // Độ cao tải xong thì ghim dịch theo núi, nên xếp nhãn lại.
   await settled(map);
   arrange();
-  status.textContent = '';
 }
 
-// Bản đồ nặng hơn 1 MB, nên chỉ tải khi khung bản đồ sắp vào màn hình.
-new IntersectionObserver((entries, observer) => {
-  if (!entries.some((entry) => entry.isIntersecting)) return;
-  observer.disconnect();
-  open().catch((error) => {
-    console.error(error);
-    flyButton.hidden = true;
-    status.textContent = 'Chưa mở được bản đồ lúc này. Lịch và phòng gợi ý vẫn dùng được.';
-  });
-}, { rootMargin: '300px' }).observe(box);
+const start = () => open().catch((error) => {
+  console.error(error);
+  flyButton.hidden = true;
+  status.textContent = 'Chưa mở được bản đồ lúc này. Lịch và phòng gợi ý vẫn dùng được.';
+});
+
+if (askFirst) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'nut';
+  button.textContent = 'Mở bản đồ 3D, khoảng 1 MB';
+  button.addEventListener('click', () => { status.textContent = 'Đang mở bản đồ'; start(); });
+  status.replaceChildren(button);
+} else {
+  // Chỉ tải khi khung bản đồ sắp vào màn hình.
+  new IntersectionObserver((entries, observer) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    start();
+  }, { rootMargin: '300px' }).observe(box);
+}
