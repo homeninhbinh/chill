@@ -174,6 +174,7 @@ export async function openMap({ box, bounds, cooperative, ...content }) {
   // Chữ trên bản đồ vẽ bằng phông của web, nên phải tải phông trước.
   await document.fonts.load('400 16px "Be Vietnam Pro"', 'aăĐườngSông').catch(() => {});
 
+  const compact = innerWidth < 960;
   const holder = document.createElement('div');
   box.prepend(holder);
   const map = new library.Map({
@@ -194,7 +195,7 @@ export async function openMap({ box, bounds, cooperative, ...content }) {
   // Vuốt rồi thả tay thì bản đồ trôi thêm một đoạn rồi dừng êm.
   map.dragPan.enable({ linearity: 0.25, deceleration: 1700, maxSpeed: 2200 });
   map.addControl(new library.AttributionControl({
-    compact: small,
+    compact,
     customAttribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Microsoft, Google Open Buildings | Ảnh: Copernicus Sentinel 2024 đã chỉnh sửa | Độ cao: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen Joerd</a>',
   }));
   // Điện thoại phóng to bằng hai ngón hoặc chạm đúp, không cần nút.
@@ -204,7 +205,7 @@ export async function openMap({ box, bounds, cooperative, ...content }) {
   setRelief(map, false, { move: false });
   easeSlowPhone(map);
   // Màn hình nhỏ: dòng ghi nguồn hiện đủ lúc đầu rồi thu về nút chữ i để không che bản đồ.
-  if (small) setTimeout(() => {
+  if (compact) setTimeout(() => {
     const credit = box.querySelector('.maplibregl-ctrl-attrib');
     credit.classList.remove('maplibregl-compact-show');
     credit.removeAttribute('open');
