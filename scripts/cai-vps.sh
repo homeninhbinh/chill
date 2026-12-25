@@ -24,7 +24,7 @@ git checkout -q --detach FETCH_HEAD
 
 if [ -n "$(sudo docker compose ps -q web)" ]; then
   echo "Sao lưu dữ liệu"
-  sudo docker compose exec -T web node scripts/backup.js
+  sudo docker compose exec -T web node scripts/backup.js < /dev/null
 fi
 sudo docker compose --profile https up -d --build --quiet-pull 2>&1 | tail -4
 sleep 4
