@@ -248,3 +248,28 @@ button, input, textarea { font: inherit; color: inherit; }
 .vi-tri .khung-bd { margin-top: 3.5rem; }
 .vi-tri-dau .khung-bd { margin-top: 1.8rem; }
 .vi-tri-dau iframe { height: min(60dvh, 27rem); }
+
+/* Trang đi chơi, lịch trình và cẩm nang */
+.duong-dan { margin-bottom: 1rem; color: var(--xam); font-size: .9375rem; }
+.trong-gon { padding-bottom: 2rem; }
+.bai { display: grid; gap: 3.5rem; padding: 0 var(--le) 5rem; }
+.bai > * { min-width: 0; }
+.bai h2 { margin-bottom: .9rem; }
+.bai h3 { margin: 1.5rem 0 .3rem; font-size: 1.2rem; }
+.bai p { max-width: 65ch; }
+.bai a, .cuoi a:not(.ten-web) { text-underline-offset: .2em; }
+.bai-ngan { gap: 0; padding-top: 1rem; }
+.bang-km { max-width: 34rem; }
+.bang-km li { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-bottom: 1px solid #ccd8d3; }
+.cuon { overflow-x: auto; }
+.cuon table { border-collapse: collapse; min-width: 34rem; }
+.cuon th, .cuon td { padding: .6rem 1.4rem .6rem 0; border-bottom: 1px solid #ccd8d3; text-align: left; vertical-align: top; }
+.cuon td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cuon thead th { color: var(--xam); font-size: .9375rem; }
+.cuon tbody th { font-weight: 600; }
+.cuon small { color: var(--xam); font-weight: 400; }
+.bang-cheo thead th { min-width: 5.5rem; }
+.cuoi-lk { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1.25rem; }
+.gan-day { padding: 0 var(--le) 1.5rem; }
+.bang-km small { color: var(--xam); }
+.lich-o { margin-top: 1.2rem; }
