@@ -165,11 +165,21 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
   assert.equal(calls.length, 0);
 });
 
+test('danh sách chỗ ở trên bản đồ không có số điện thoại hay đường dẫn', async () => {
+  const text = await (await get('/ban-do-nen/cho-o.json')).text();
+  const { features } = JSON.parse(text);
+  assert.ok(features.length > 700);
+  for (const { properties } of features) {
+    assert.deepEqual(Object.keys(properties), ['ten', 'loai', 'khu']);
+    assert.doesNotMatch(properties.ten, /https?:|(\d[ .-]?){9}/);
+  }
+});
+
 test('tệp của bản đồ miễn phí nằm trên máy chủ này', async () => {
   for (const [path, type] of [
     ['/dia-hinh.js', 'text/javascript'], ['/maplibre/maplibre-gl.mjs', 'text/javascript'],
     ['/maplibre/maplibre-gl-worker.mjs', 'text/javascript'], ['/ban-do-nen/duong.json', 'application/json'],
-    ['/ban-do-nen/song.json', 'application/json'], ['/ban-do-nen/noi.json', 'application/json'],
+    ['/ban-do-nen/song.json', 'application/json'], ['/ban-do-nen/cho-o.json', 'application/json'], ['/ban-do-nen/noi.json', 'application/json'],
     ['/ban-do-nen/anh/10/812/452.webp', 'image/webp'], ['/ban-do-nen/dia-hinh/10/812/452.png', 'image/png'],
   ]) {
     const response = await get(path);

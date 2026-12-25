@@ -9,6 +9,8 @@ const box = document.getElementById('ban-do');
 const status = document.getElementById('bd-bao');
 const list = document.querySelector('[data-danh-sach]');
 const articles = [...document.querySelectorAll('[data-phong]')];
+const placeCard = document.querySelector('[data-cho-o]');
+const search = document.querySelector('[data-tim]');
 const GOLD = '#f2b705';
 const FONT = ['Be Vietnam Pro'];
 const small = innerWidth < 736;
@@ -20,6 +22,7 @@ const DETAIL = [105.79834, 20.13847, 106.04004, 20.36523];
 let map = null;
 let library = null;
 let selected = data.selected;
+let places = [];
 const sightPins = new Map();
 const roomPins = new Map();
 
@@ -30,7 +33,7 @@ const lngLat = ({ lat, lng }) => [lng, lat];
 function mapStyle() {
   const file = (path) => `${location.origin}/ban-do-nen/${path}${VERSION}`;
   const names = (id, source, filter, layout, paint) => ({
-    id, source, type: 'symbol', filter,
+    id, source, type: 'symbol', ...(filter !== true && { filter }),
     layout: { 'text-field': ['get', 'ten'], 'text-font': FONT, ...layout },
     paint: { 'text-halo-width': 1.4, ...paint },
   });
@@ -48,6 +51,8 @@ function mapStyle() {
       vung: { type: 'geojson', data: collection(data.rooms.filter((room) => !room.place.exact)
         .map((room) => feature('Polygon', [ring(room.place).map(lngLat)], { id: room.id }))) },
       noi_diem: { type: 'geojson', data: collection([]) },
+      cho_o: { type: 'geojson', data: collection([]) },
+      cho_o_chon: { type: 'geojson', data: collection([]) },
     },
     terrain: { source: 'cao', exaggeration: 2 },
     sky: {
@@ -70,6 +75,13 @@ function mapStyle() {
       { id: 'noi_diem', source: 'noi_diem', type: 'line', layout: { 'line-cap': 'round' }, paint: { 'line-color': GOLD, 'line-width': ['case', ['get', 'gan'], 5, 2] } },
       names('ten-song', 'song', ['==', ['geometry-type'], 'LineString'], { 'symbol-placement': 'line', 'text-pitch-alignment': 'viewport', 'text-size': 12, 'symbol-spacing': 400 }, { 'text-color': '#d5f1f5', 'text-halo-color': '#17484f' }),
       { ...names('ten-duong', 'duong', ['>=', ['get', 'c'], 2], { 'symbol-placement': 'line', 'text-pitch-alignment': 'viewport', 'text-size': 11, 'symbol-spacing': 450 }, { 'text-color': '#ffffff', 'text-halo-color': '#33443f' }), minzoom: 12.5 },
+      { id: 'cho-o', source: 'cho_o', type: 'circle', paint: {
+        'circle-color': '#ffffff', 'circle-stroke-color': '#1d4a45',
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2, 12, 3.5, 15, 7],
+        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.75, 14, 2],
+      } },
+      { id: 'cho-o-chon', source: 'cho_o_chon', type: 'circle', paint: { 'circle-color': GOLD, 'circle-radius': 10, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } },
+      { ...names('ten-cho-o', 'cho_o', true, { 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 9 }, { 'text-color': '#ffffff', 'text-halo-color': '#22332f' }), minzoom: 13.5 },
       // Tên xã nằm ngay dưới ghim điểm du lịch thì bỏ, để hai dòng chữ không đè nhau.
       names('ten-noi', 'noi', ['>', ['distance', { type: 'MultiPoint', coordinates: data.sights.map(lngLat) }], 2000], { 'text-size': 12.5 }, { 'text-color': '#ffffff', 'text-halo-color': '#22332f' }),
     ],
@@ -112,9 +124,10 @@ function tidy() {
   }
 }
 
-function select(id, { focus = true } = {}) {
+function select(id, { focus = true, move = true } = {}) {
   if (!list) return;
   selected = id;
+  placeCard.hidden = true;
   const room = data.rooms.find((item) => item.id === id);
   list.hidden = Boolean(room);
   for (const article of articles) article.hidden = article.dataset.phong !== id;
@@ -124,10 +137,60 @@ function select(id, { focus = true } = {}) {
     heading.focus({ preventScroll: true });
   }
   document.querySelector('.bd-bang').scrollTop = 0;
-  if (map) show(room);
+  if (map) show(room, { move });
+}
+
+// Các chỗ ở khác chỉ hiện khi khách chưa chọn phòng, để trang phòng tập trung vào phòng đó.
+function showPlaces(visible, chosen) {
+  for (const layer of ['cho-o', 'ten-cho-o']) map.setLayoutProperty(layer, 'visibility', visible ? 'visible' : 'none');
+  map.getSource('cho_o_chon').setData(collection(chosen ? [chosen] : []));
+}
+
+function selectPlace(place) {
+  select(null, { focus: false, move: false });
+  list.hidden = true;
+  placeCard.hidden = false;
+  const heading = placeCard.querySelector('h1');
+  heading.textContent = place.properties.ten;
+  placeCard.querySelector('[data-cho-o-loai]').textContent = [place.properties.loai, place.properties.khu].filter(Boolean).join(', ');
+  heading.focus({ preventScroll: true });
+  if (!map) return;
+  showPlaces(true, place);
+  map[reducedMotion ? 'jumpTo' : 'flyTo']({ center: place.geometry.coordinates, zoom: Math.max(map.getZoom(), 14) });
+}
+
+const searchable = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+
+function findPlaces() {
+  const words = searchable(search.value).split(/\s+/).filter(Boolean);
+  const found = words.length ? places.filter(({ properties }) => {
+    const name = searchable(`${properties.ten} ${properties.khu}`);
+    return words.every((word) => name.includes(word));
+  }) : [];
+  document.querySelector('[data-tim-bao]').textContent = !words.length ? ''
+    : found.length > 8 ? `Có ${found.length} chỗ, đang hiện 8 chỗ đầu. Gõ thêm để thu hẹp.` : `Có ${found.length} chỗ.`;
+  document.querySelector('[data-tim-ra]').replaceChildren(...found.slice(0, 8).map((place) => {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    const text = document.createElement('span');
+    button.type = 'button';
+    text.textContent = `${place.properties.ten}, ${place.properties.khu}`;
+    button.append(text);
+    button.addEventListener('click', () => selectPlace(place));
+    row.append(button);
+    return row;
+  }));
+}
+
+async function loadPlaces() {
+  const response = await fetch(`/ban-do-nen/cho-o.json${VERSION}`);
+  if (!response.ok) throw new Error(`cho-o.json: ${response.status}`);
+  places = (await response.json()).features;
+  findPlaces();
 }
 
 function show(room, options) {
+  showPlaces(!room);
   for (const [sightId, item] of sightPins) {
     const index = room ? room.sights.findIndex((sight) => sight.id === sightId) : -1;
     item.setDistance(room?.sights[index].label, index === 0);
@@ -145,6 +208,7 @@ function show(room, options) {
   }
   map.getSource('noi_diem').setData(collection(room ? data.sights.map((sight) =>
     feature('LineString', [lngLat(room.place), lngLat(sight)], { gan: sight.id === room.sights[0].id })) : []));
+  if (options?.move === false) return;
   if (!room && nearSight) return look([lngLat(nearSight), lngLat(nearSight)], { ...options, maxZoom: 13.3 });
   if (!room) return look(START, options);
   const bounds = new library.LngLatBounds(lngLat(room.place), lngLat(room.place));
@@ -162,6 +226,10 @@ document.addEventListener('click', (event) => {
 });
 
 async function open() {
+  // Bản đồ nhỏ ở trang phòng không có bảng, nên không tải danh sách chỗ ở.
+  // Thiếu danh sách này thì phòng và điểm du lịch vẫn hiện bình thường.
+  search?.addEventListener('input', findPlaces);
+  const placesReady = search ? loadPlaces().catch(console.error) : Promise.resolve();
   if (selected) select(selected, { focus: false });
   library = await import('/maplibre/maplibre-gl.mjs?v=6.23.1');
   library.setWorkerUrl(`${location.origin}/maplibre/maplibre-gl-worker.mjs?v=6.23.1`);
@@ -194,6 +262,7 @@ async function open() {
     setTimeout(() => reject(new Error()), 30000);
   });
   map = created;
+  placesReady.then(() => map.getSource('cho_o').setData(collection(places)));
 
   for (const sight of data.sights) {
     const item = pin(sight);
@@ -214,6 +283,18 @@ async function open() {
     roomPins.set(room.id, item);
   }
   map.on('click', 'vung', (event) => select(event.features[0].properties.id));
+  // Vùng chạm rộng hơn chấm, để dễ bấm trên điện thoại.
+  map.on('click', ({ point }) => {
+    const reach = 12;
+    const near = map.queryRenderedFeatures([[point.x - reach, point.y - reach], [point.x + reach, point.y + reach]], { layers: ['cho-o'] });
+    if (!near.length || map.queryRenderedFeatures(point, { layers: ['vung'] }).length) return;
+    const away = ({ geometry }) => {
+      const spot = map.project(geometry.coordinates);
+      return Math.hypot(spot.x - point.x, spot.y - point.y);
+    };
+    const { properties, geometry } = near.sort((a, b) => away(a) - away(b))[0];
+    selectPlace(feature('Point', geometry.coordinates, { ...properties }));
+  });
   map.on('moveend', tidy);
   show(data.rooms.find((room) => room.id === selected), { instant: true });
   await new Promise((resolve) => { map.once('idle', resolve); setTimeout(resolve, 4000); });

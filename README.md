@@ -60,7 +60,10 @@ Mọi tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-n
 | Thư viện vẽ | [MapLibre GL JS](https://maplibre.org) 6.23.1, giấy phép BSD |
 | Ảnh vệ tinh | Copernicus Sentinel-2, chụp ngày 27/4/2024, đã chỉnh màu |
 | Độ cao | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) của Tilezen Joerd |
+| Chỗ ở (chấm trắng) | Overture Maps 2026-12-16.0, giấy phép CDLA Permissive 2.0, Apache 2.0 và CC0 |
 | Đường, sông, tên xã | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
+
+Chấm trắng là các chỗ ở khác, lấy từ `public/ban-do-nen/cho-o.json`. Bấm vào thì hiện tên và nút Zalo của web, không hiện số của chỗ đó. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp này. Chấm trắng ẩn khi khách đang xem một phòng, và không có trên bản đồ Google.
 
 Dòng ghi nguồn ở góc bản đồ là bắt buộc, đừng xoá.
 

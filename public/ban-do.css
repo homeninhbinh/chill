@@ -27,6 +27,8 @@
 .bd-diem { margin-top: .6rem; }
 .bd-diem button { cursor: pointer; }
 .bd-diem [aria-pressed='true'] span { font-weight: 600; text-decoration: underline; text-decoration-color: var(--lua); text-decoration-thickness: 4px; text-underline-offset: .2em; }
+.bd-tim span { display: block; margin-top: .6rem; font-weight: 600; }
+.bd-tim input { width: 100%; margin-top: .3rem; padding: .65rem .8rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; font: inherit; }
 .bd-duong:not(:empty) { margin-top: .8rem; padding: .8rem 1rem; border-radius: 10px; background: #fff; }
 .bd-duong b { font-size: 1.25rem; font-weight: 600; }
 .bd-duong p { font-size: .9375rem; }
