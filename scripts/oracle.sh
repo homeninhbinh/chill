@@ -42,12 +42,15 @@ mo)
   jq '{pluginsConfig: ([."plugins-config"[]? | select(.name!="Bastion") | {name, desiredState: ."desired-state"}] + [{name:"Bastion", desiredState:"ENABLED"}])}' "$D/agent.json" > "$D/agent-moi.json"
   oci compute instance update --instance-id "$I" --agent-config "file://$D/agent-moi.json" --force > /dev/null
   echo "2/4 Tạo Bastion"
-  IP=$(curl -fsS https://checkip.amazonaws.com)
+  # Cloud Shell tới Bastion bằng địa chỉ trong mạng Oracle, nên cho cả địa chỉ đó lẫn địa chỉ công khai.
+  IP=$({ curl -fsS https://checkip.amazonaws.com; grep -B1 '/32 host LOCAL' /proc/net/fib_trie | grep -oE '10(\.[0-9]+){3}'; } | sort -u | jq -Rnc '[inputs | . + "/32"]')
   B=$(oci bastion bastion list -c "$C" --all | jq -r '.data[]? | select(.name=="chillTam" and ."lifecycle-state"=="ACTIVE") | .id' | head -1)
   if [ -z "$B" ]; then
     oci bastion bastion create --bastion-type Standard -c "$C" --target-subnet-id "$SUBNET" --name chillTam \
-      --client-cidr-list "[\"$IP/32\"]" --max-session-ttl 10800 --wait-for-state SUCCEEDED > /dev/null 2>&1
+      --client-cidr-list "$IP" --max-session-ttl 10800 --wait-for-state SUCCEEDED > /dev/null 2>&1
     B=$(oci bastion bastion list -c "$C" --all | jq -r '.data[] | select(.name=="chillTam" and ."lifecycle-state"=="ACTIVE") | .id')
+  else
+    oci bastion bastion update --bastion-id "$B" --client-cidr-list "$IP" --force --wait-for-state SUCCEEDED > /dev/null 2>&1
   fi
   echo "3/4 Cho riêng Bastion vào cổng 22"
   them_nsg chill-tam "$(oci bastion bastion get --bastion-id "$B" | jq -r '.data."private-endpoint-ip-address"')/32" 22
@@ -59,7 +62,7 @@ mo)
   [ "$s" = RUNNING ] || { echo "Bastion trên máy chủ chưa chạy: ${s:-không rõ}"; exit 1; }
   oci bastion session create-managed-ssh --bastion-id "$B" --target-resource-id "$I" --target-os-username ubuntu \
     --ssh-public-key-file "$D/key.pub" --key-type PUB --session-ttl 10800 --wait-for-state SUCCEEDED > /dev/null 2>&1
-  S=$(oci bastion session list --bastion-id "$B" --session-lifecycle-state ACTIVE --sort-by timeCreated --sort-order DESC | jq -r '.data[0].id')
+  S=$(oci bastion session list --bastion-id "$B" --session-lifecycle-state ACTIVE --sort-by timeCreated --sort-order DESC --all | jq -r '.data[0].id')
   cat > "$D/ssh" <<EOF
 Host *
   IdentityFile $D/key
