@@ -17,7 +17,8 @@
 .qt form > button, .qt .nut-hang > * { justify-self: start; }
 .o > span { display: flex; gap: .75rem; font-weight: 600; }
 .o em { font-style: normal; font-weight: 400; color: var(--xam); }
-.o input, .o textarea { display: block; width: 100%; margin-top: .3rem; padding: .65rem .8rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; }
+.o input, .o textarea, .o select { display: block; width: 100%; margin-top: .3rem; padding: .65rem .8rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; }
+.o select { font: inherit; }
 .o small { display: block; margin-top: .3rem; color: var(--xam); font-size: .875rem; }
 .qt fieldset { display: grid; gap: 1rem; margin: 0; padding: 1.25rem; border: 1px solid #a9bbb6; border-radius: var(--bo); }
 .qt legend { padding: 0 .4rem; font-weight: 600; }
@@ -40,3 +41,8 @@
 .ds-diem form { margin: .75rem 0; gap: .6rem; }
 .can-xem { margin-top: .4rem; padding: .4rem .7rem; border-radius: 8px; background: #fbe9b0; }
 .dang-nhap { max-width: 24rem; margin: 12vh auto 0; }
+.qt p + .tai-anh { margin-top: 1rem; }
+.loc-cho { margin: 1.5rem 0 .75rem; }
+.ds-cho li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #ccd8d3; }
+.ds-cho li > a { flex: none; }
+.them-cho { position: sticky; bottom: 0; padding: .75rem 0; background: var(--suong); }

@@ -43,6 +43,12 @@ Luôn vào `/quan-tri` qua HTTPS, vì mật khẩu được gửi qua mạng.
 2. Mục **Điểm du lịch**: dán toạ độ đúng cho các điểm có nhãn vàng "Toạ độ gần đúng", rồi tải ảnh nếu có.
 3. Mục **Phòng**: xoá phòng mẫu và thêm phòng thật.
 
+## Thêm nhanh nhiều chỗ ở
+
+Vào `/quan-tri`, mục **Chọn chỗ ở**, mở tệp danh sách `.json`, đánh dấu những chỗ đang hợp tác rồi bấm **Thêm vào nháp**. Phòng nháp luôn giấu vị trí và khách chưa thấy.
+
+Danh sách lấy từ lớp địa điểm của [Overture Maps](https://overturemaps.org) 2026-12-16.0 (giấy phép CDLA Permissive 2.0, một phần Apache 2.0 và CC0), không lấy từ Google Maps. Vị trí có thể sai, nên hãy hỏi chủ nhà trước khi hiện phòng. Tệp có số điện thoại nên không đưa lên kho công khai này.
+
 ## Bản đồ địa hình 3D
 
 Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Bản đồ hiện ở trang chủ và trang phòng, có mọi điểm du lịch và mọi phòng. Bấm một phòng thì hiện ảnh và khoảng cách đường chim bay tới từng điểm.

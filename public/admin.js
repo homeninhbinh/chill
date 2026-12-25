@@ -239,6 +239,113 @@ function sightsTab() {
   ];
 }
 
+// Danh sách chỗ ở để chọn, đọc từ tệp trên máy người dùng. Chỉ chỗ được đánh dấu mới gửi lên máy chủ,
+// và luôn là phòng nháp: chưa hiện cho khách, giấu vị trí.
+const places = { all: [], picked: new Set(), search: '', area: '' };
+
+const searchable = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+const isAdded = (place) => state.rooms.some((room) => room.name === place.name && room.note.includes(place.id));
+
+async function readPlaces(file) {
+  let list;
+  try {
+    list = JSON.parse(await file.text());
+  } catch {
+    list = null;
+  }
+  const valid = (item) => ['id', 'name', 'area', 'type', 'address', 'phone', 'link'].every((key) => typeof item?.[key] === 'string')
+    && Number.isFinite(item.lat) && Number.isFinite(item.lng);
+  if (!Array.isArray(list) || !list.length || !list.every(valid)) throw new Error('Tệp này không phải danh sách chỗ ở.');
+  Object.assign(places, { all: list, picked: new Set(), search: '', area: '' });
+}
+
+async function addDrafts() {
+  const chosen = places.all.filter((place) => places.picked.has(place.id));
+  if (!chosen.length) throw new Error('Hãy đánh dấu ít nhất một chỗ.');
+  for (const place of chosen) {
+    await api('POST', 'phong', {
+      name: place.name,
+      area: place.area,
+      place: `${place.lat}, ${place.lng}`,
+      exact: false,
+      published: false,
+      note: [
+        place.phone && `Điện thoại: ${place.phone}`,
+        place.address && `Địa chỉ: ${place.address}`,
+        place.link && `Trang của chỗ ở: ${place.link}`,
+        'Lấy từ dữ liệu mở Overture Maps, chưa kiểm tra. Hãy hỏi chủ nhà trước khi hiện cho khách.',
+        `Mã: ${place.id}`,
+      ].filter(Boolean).join('\n'),
+    });
+    // Bỏ dấu từng chỗ, để bấm lại sau khi lỗi mạng không tạo phòng trùng.
+    places.picked.delete(place.id);
+  }
+  say(`Đã thêm ${chosen.length} phòng nháp. Khách chưa thấy các phòng này.`);
+}
+
+function placesTab() {
+  const picker = el('input', { type: 'file', accept: '.json,application/json' });
+  picker.addEventListener('change', async () => {
+    try {
+      await readPlaces(picker.files[0]);
+      notice = null;
+    } catch (error) {
+      say(error.message, true);
+    }
+    draw();
+  });
+  const head = [
+    el('h1', {}, 'Chọn chỗ ở'),
+    el('p', {}, 'Đánh dấu những chỗ bạn đang hợp tác rồi thêm vào nháp. Khách chưa thấy gì cho tới khi bạn mở phòng và chọn cho khách xem.'),
+    el('label', { className: 'tai-anh' }, places.all.length ? 'Mở danh sách khác' : 'Mở tệp danh sách', picker),
+  ];
+  if (!places.all.length) return head;
+
+  const list = el('ul', { className: 'ds-cho' });
+  const count = el('p', { role: 'status' });
+  const add = el('button', { type: 'button', className: 'nut', onclick: action(addDrafts) });
+  const drawCount = () => {
+    add.textContent = places.picked.size ? `Thêm ${places.picked.size} chỗ vào nháp` : 'Thêm vào nháp';
+  };
+  const drawList = () => {
+    const words = searchable(places.search).split(/\s+/).filter(Boolean);
+    const shown = places.all.filter((place) => (!places.area || place.area === places.area)
+      && words.every((word) => searchable(`${place.name} ${place.address} ${place.phone}`).includes(word)));
+    count.textContent = `${shown.length} chỗ`;
+    list.replaceChildren(...shown.map((place) => {
+      const added = isAdded(place);
+      return el('li', {},
+        el('label', { className: 'chon' },
+          el('input', {
+            type: 'checkbox', checked: added || places.picked.has(place.id), disabled: added,
+            onchange: (event) => {
+              places.picked[event.currentTarget.checked ? 'add' : 'delete'](place.id);
+              drawCount();
+            },
+          }),
+          el('span', {}, el('b', {}, place.name),
+            [added && 'Đã thêm', place.type, place.area, place.phone].filter(Boolean).join(', '))),
+        /^https?:\/\//.test(place.link) && el('a', { href: place.link, target: '_blank', rel: 'noopener noreferrer' }, 'Xem trang'));
+    }));
+  };
+  const areas = [...new Set(places.all.map((place) => place.area))];
+  drawList();
+  drawCount();
+  return [
+    ...head,
+    el('div', { className: 'hang loc-cho' },
+      el('label', { className: 'o' }, el('span', {}, 'Tìm tên, địa chỉ hoặc số điện thoại'),
+        el('input', { type: 'search', value: places.search, oninput: (event) => { places.search = event.currentTarget.value; drawList(); } })),
+      el('label', { className: 'o' }, el('span', {}, 'Khu vực'),
+        el('select', { onchange: (event) => { places.area = event.currentTarget.value; drawList(); } },
+          el('option', { value: '' }, 'Tất cả'),
+          areas.map((area) => el('option', { value: area, selected: area === places.area }, area))))),
+    count,
+    list,
+    el('div', { className: 'them-cho' }, add),
+  ];
+}
+
 function settingsTab() {
   return [
     el('h1', {}, 'Cài đặt'),
@@ -275,7 +382,7 @@ function draw() {
   if (!state) {
     app.replaceChildren(loginView());
   } else {
-    const tabs = { phong: ['Phòng', roomsTab], diem: ['Điểm du lịch', sightsTab], 'cai-dat': ['Cài đặt', settingsTab] };
+    const tabs = { phong: ['Phòng', roomsTab], 'chon-cho': ['Chọn chỗ ở', placesTab], diem: ['Điểm du lịch', sightsTab], 'cai-dat': ['Cài đặt', settingsTab] };
     app.replaceChildren(
       el('nav', {},
         Object.entries(tabs).map(([id, [label]]) => el('button', { type: 'button', 'aria-current': view.tab === id && 'page', onclick: () => go({ tab: id, roomId: null }) }, label)),
