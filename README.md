@@ -20,17 +20,20 @@ Mở `http://localhost:3000` để xem web và `http://localhost:3000/quan-tri` 
 
 1. Ở trang quản lý tên miền, thêm bản ghi DNS: loại `A`, tên trỏ tới `nb.ap.vn` (nhiều trang ghi là `@`), giá trị là IP công khai của VPS.
 2. Trên VPS, kiểm tra cổng 80 và 443 còn trống: `sudo ss -ltnp | grep -E ':(80|443) '`. Không hiện gì là còn trống.
-3. Chép `.env.example` thành `.env`, tự điền `ADMIN_PASSWORD`.
-4. Chạy:
+3. Chạy:
 
 ```bash
+cp .env.example .env
 docker compose --profile https up -d --build
+scripts/dat-khoa.sh           # hỏi mật khẩu quản trị và khoá Google, không hiện ra màn hình
 docker compose exec web node scripts/seed-sample.js   # phòng mẫu, không bắt buộc
 ```
 
 Caddy tự xin và tự gia hạn chứng chỉ HTTPS khi DNS đã trỏ đúng. Tường lửa cần mở cổng 80 và 443.
 
 Nếu cổng 80 hoặc 443 đang có dịch vụ khác dùng thì đừng tắt dịch vụ đó. Chạy `docker compose up -d --build` không có `--profile https`, rồi cho Nginx hoặc Caddy sẵn có chuyển tên miền tới `127.0.0.1:3000`. Máy chủ trung gian phải gửi tiêu đề `X-Forwarded-For`.
+
+Máy ảo Oracle chặn cổng ở cả trang quản lý Oracle lẫn tường lửa trong máy. Trong Cloud Shell, `scripts/oracle.sh web` mở cổng 80 và 443. `scripts/oracle.sh mo` và `dong` mở rồi gỡ đường SSH tạm khi không vào được máy bằng SSH thường.
 
 Luôn vào `/quan-tri` qua HTTPS, vì mật khẩu được gửi qua mạng.
 
