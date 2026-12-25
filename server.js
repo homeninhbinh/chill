@@ -9,6 +9,8 @@ import { PlaceError } from './lib/geo.js';
 import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
 import { ImageError } from './lib/images.js';
 import { InputError, openStore } from './lib/store.js';
+import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
+import { guidePage, guidePages, sightPage, sightPath, tripPage } from './lib/trang.js';
 import { adminPage, homePage, messagePage, overviewMapPage, planFragment, roomMapPage, roomPage } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
@@ -164,6 +166,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       res.writeHead(301, { Location: `${room.url}${plan ?? ''}${url.search}`, 'Cache-Control': 'no-cache' });
       return res.end();
     }
+    if (plan) res.setHeader('X-Robots-Tag', 'noindex');
     const wanted = new Set(url.searchParams.getAll('diem'));
     const view = { ...page(), room, chosen: room.sights.filter((sight) => wanted.has(sight.id)) };
     return sendHtml(req, res, 200, plan ? planFragment(view).toString() : roomPage(view));
@@ -273,10 +276,21 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (photo) return sendPhoto(req, res, photo[1]);
     if (path === '/quan-tri') return sendHtml(req, res, 200, adminPage({ version }));
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
-    if (path === '/robots.txt') return send(req, res, 200, `User-agent: *\nDisallow: /quan-tri\nDisallow: /api/\n${publicUrl && `Sitemap: ${publicUrl}/sitemap.xml\n`}`, { 'Content-Type': 'text/plain' });
+    if (path === '/cam-nang') return sendHtml(req, res, 200, guidePage({ ...page(), sights: store.sights() }));
+    if (path === '/lich-trinh') return sendHtml(req, res, 200, tripPage({ ...page(), sights: store.sights() }));
+    if (path.startsWith('/di-choi/')) {
+      const sights = store.sights();
+      const sight = sights.find((item) => path === sightPath(item));
+      if (sight) return sendHtml(req, res, 200, sightPage({ ...page(), sight, sights, rooms: store.publicRooms() }));
+    }
+    if (path === '/robots.txt') return send(req, res, 200, robotsTxt(publicUrl), { 'Content-Type': 'text/plain; charset=utf-8' });
     if (path === '/sitemap.xml' && publicUrl) {
-      const urls = ['/', ...store.publicRooms().map((shown) => shown.url)].map((link) => `<url><loc>${publicUrl}${link}</loc></url>`);
-      return send(req, res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>\n`, { 'Content-Type': 'application/xml' });
+      const paths = ['/', ...guidePages(store.sights()).map(([, link]) => link)];
+      return send(req, res, 200, sitemap({ publicUrl, paths, rooms: store.publicRooms() }), { 'Content-Type': 'application/xml' });
+    }
+    if (path === '/llms.txt' && publicUrl) {
+      const pages = guidePages(store.sights());
+      return send(req, res, 200, llmsTxt({ ...page(), pages, rooms: store.publicRooms() }), { 'Content-Type': 'text/plain; charset=utf-8' });
     }
     if (files.has(path)) return sendStatic(req, res, files.get(path));
     return notFound(req, res);

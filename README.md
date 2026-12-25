@@ -74,6 +74,13 @@ python ve-duong-song.py /tmp/overture ../../public/ban-do-nen
 python cat-anh-dia-hinh.py ../../public/ban-do-nen
 ```
 
+## SEO và công cụ AI
+
+- `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`.
+- `lib/seo.js` tạo dữ liệu có cấu trúc, `/sitemap.xml`, `/robots.txt` và `/llms.txt`. Các tệp này chỉ có khi đặt `PUBLIC_URL` (trừ `/robots.txt`).
+- Phòng giấu vị trí không có toạ độ hay địa chỉ trong dữ liệu có cấu trúc. Phòng mẫu không vào sitemap và có `noindex`.
+- Để Google biết web nhanh hơn: vào [Google Search Console](https://search.google.com/search-console), thêm `https://nb.ap.vn`, chọn cách xác minh "Thẻ HTML", dán thẻ vào `/quan-tri`, mục **Cài đặt**, rồi gửi `sitemap.xml`. [Bing Webmaster](https://www.bing.com/webmasters) làm tương tự.
+
 ## Google Maps, không bắt buộc
 
 Khi `.env` có `GOOGLE_MAPS_BROWSER_KEY`, web chuyển hẳn sang bản đồ Google và chỉ tải khi khách bấm nút:
@@ -137,6 +144,8 @@ Kho GitHub này công khai. Không đưa `.env` hoặc thư mục `data` lên kh
 | `lib/store.js` | SQLite, tệp ảnh, dữ liệu cho khách xem |
 | `lib/images.js` | Kiểm tra ảnh và xoá thông tin ẩn |
 | `lib/views.js`, `lib/html.js` | HTML |
+| `lib/seo.js` | Dữ liệu có cấu trúc, sitemap, robots, llms.txt |
+| `lib/trang.js` | Trang đi chơi, lịch trình, cẩm nang |
 | `lib/google.js` | Hạn mức, CSP trang bản đồ, gọi Routes API |
 | `lib/auth.js` | Đăng nhập, giới hạn số lần thử |
 | `Caddyfile` | HTTPS cho tên miền |

@@ -352,6 +352,8 @@ function settingsTab() {
     el('form', { onsubmit: action((event) => api('PUT', 'cai-dat', Object.fromEntries(new FormData(event.currentTarget))), 'Đã lưu cài đặt.') },
       field('Tên web', 'siteName', state.settings.siteName, { required: true, maxLength: 60 }),
       field('Số Zalo', 'zalo', state.settings.zalo, { type: 'tel', hint: 'Để trống thì web không hiện nút Zalo.' }),
+      field('Mã xác minh Google Search Console', 'googleCode', state.settings.googleCode, { hint: 'Dán thẻ meta Google đưa khi chọn cách xác minh "Thẻ HTML".' }),
+      field('Mã xác minh Bing Webmaster', 'bingCode', state.settings.bingCode, { hint: 'Dán thẻ meta Bing đưa. Không bắt buộc.' }),
       el('button', { className: 'nut' }, 'Lưu cài đặt')),
   ];
 }
