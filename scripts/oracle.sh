@@ -74,6 +74,12 @@ Host may
   User ubuntu
   ProxyCommand ssh -F $D/ssh -W %h:%p $S@host.bastion.$(cut -d. -f4 <<<"$B").oci.oraclecloud.com
 EOF
+  # Phiên Bastion báo sẵn sàng sớm hơn lúc khoá tạm có hiệu lực, nên thử vào cho tới khi được.
+  for lan in $(seq 20); do
+    ssh -n -F "$D/ssh" -o ConnectTimeout=15 may true 2> "$D/loi" && break
+    [ "$lan" = 20 ] && { cat "$D/loi"; exit 1; }
+    sleep 10
+  done
   echo "Xong. Vào máy chủ: scripts/oracle.sh ssh" ;;
 ssh)
   shift; exec ssh -F "$D/ssh" may "$@" ;;
