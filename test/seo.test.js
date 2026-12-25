@@ -7,7 +7,7 @@ import { createApp } from '../server.js';
 
 const WEB = 'https://vi-du.vn';
 const HIDDEN = {
-  name: 'Phòng </script>Giấu', price: 500000, guests: 2, place: '20.24613, 105.92427', exact: false, amenities: 'Wi-Fi',
+  name: 'Phòng </script>Giấu', price: 500000, guests: 2, place: '20.24613, 105.92427', amenities: 'Wi-Fi',
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', description: 'Phòng yên tĩnh.', published: true,
 };
 const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư'];
@@ -26,7 +26,7 @@ before(async () => {
   base = `http://127.0.0.1:${app.server.address().port}`;
   const add = (input, options) => app.store.publicRoom(app.store.createRoom({ ...HIDDEN, ...input }, options)).url;
   urls.hidden = add({});
-  urls.shown = add({ name: 'Phòng Hiện', place: '20.22621, 105.93313', exact: true });
+  urls.shown = add({ name: 'Phòng Hiện', place: '20.22621, 105.93313' });
   urls.sample = add({ name: 'Phòng Thử' }, { sample: true });
   app.store.createRoom({ ...HIDDEN, name: 'Phòng Nháp', published: false });
 });
@@ -55,8 +55,8 @@ test('mọi trang trong sitemap mở được, có tiêu đề, mô tả riêng 
   assert.equal(titles.size, paths.length);
 });
 
-test('phòng giấu vị trí không lộ gì trong sitemap, llms.txt, dữ liệu có cấu trúc và trang nội dung', async () => {
-  for (const path of ['/sitemap.xml', '/llms.txt', '/robots.txt', ...(await sitemapPaths()).filter((path) => path !== urls.shown)]) {
+test('phòng không lộ gì trong sitemap, llms.txt, dữ liệu có cấu trúc và trang nội dung', async () => {
+  for (const path of ['/sitemap.xml', '/llms.txt', '/robots.txt', ...await sitemapPaths()]) {
     const seen = await text(path);
     for (const secret of SECRETS) assert.ok(!seen.includes(secret), `${path} lộ "${secret}"`);
   }
@@ -66,9 +66,6 @@ test('phòng giấu vị trí không lộ gì trong sitemap, llms.txt, dữ li�
   assert.equal(offer.itemOffered.geo, undefined);
   assert.equal(offer.itemOffered.address.streetAddress, undefined);
   assert.match(offer.itemOffered.description, /khoảng/);
-  const shown = graph(await text(urls.shown)).find((item) => item['@type'] === 'Offer').itemOffered;
-  assert.equal(shown.geo.latitude, 20.22621);
-  assert.equal(shown.address.streetAddress, HIDDEN.address);
 });
 
 test('phòng mẫu, phòng nháp và trang lỗi không vào kết quả tìm kiếm', async () => {

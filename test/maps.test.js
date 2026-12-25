@@ -4,11 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { DAILY_LIMITS, googleDay } from '../lib/google.js';
+import { STAYS, STAY_RADIUS_M, publicStays } from '../lib/cho-o.js';
+import { distanceKm, publicPlace } from '../lib/geo.js';
 import { createApp } from '../server.js';
 
 const GOOGLE = { browserKey: 'KHOA-TRINH-DUYET', mapId: 'MA-BAN-DO', routesKey: 'KHOA-MAY-CHU' };
 const HIDDEN = {
-  name: 'Phòng Giấu', price: 500000, guests: 2, place: '20.24613, 105.92427', exact: false,
+  name: 'Phòng Giấu', price: 500000, guests: 2, place: '20.24613, 105.92427',
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
 const SECRETS = /20\.24613|105\.92427|Bí Mật|Riêng Tư|KHOA-MAY-CHU/;
@@ -48,7 +50,7 @@ beforeEach(async () => {
   app = await start(GOOGLE);
   base = `http://127.0.0.1:${app.server.address().port}`;
   ids.hidden = app.store.createRoom(HIDDEN);
-  ids.shown = app.store.createRoom({ ...HIDDEN, name: 'Phòng Hiện', place: '20.22621, 105.93313', exact: true, note: '' });
+  ids.shown = app.store.createRoom({ ...HIDDEN, name: 'Phòng Hiện', place: '20.22621, 105.93313', note: '' });
 });
 afterEach(() => stop(app));
 
@@ -69,7 +71,7 @@ test('gửi cho Google vị trí đã làm tròn của phòng giấu vị trí',
   assert.deepEqual(calls[0].body.origin.location.latLng, { latitude: 20.245, longitude: 105.925 });
   assert.equal(calls[0].body.travelMode, 'TWO_WHEELER');
   assert.equal(calls[0].headers['X-Goog-Api-Key'], 'KHOA-MAY-CHU');
-  assert.deepEqual([route.mode, route.meters, route.minutes, route.approximate], ['xe-may', 2345, 10, true]);
+  assert.deepEqual([route.mode, route.meters, route.minutes], ['xe-may', 2345, 10]);
 });
 
 test('API đường đi từ chối mã sai và toạ độ tuỳ ý, không gọi Google', async () => {
@@ -86,7 +88,6 @@ test('không có đường xe máy thì dùng ô tô, ghi rõ và trừ hai lư�
   answer = (body) => reply(body.travelMode === 'DRIVE' ? [ROUTE] : []);
   const route = await (await get(`/api/duong-di?phong=${ids.shown}&diem=tam-coc`)).json();
   assert.equal(route.mode, 'o-to');
-  assert.equal(route.approximate, false);
   assert.equal(calls.length, 2);
 });
 
@@ -163,21 +164,36 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
   assert.equal(calls.length, 0);
 });
 
-test('danh sách chỗ ở trên bản đồ không có số điện thoại hay đường dẫn', async () => {
-  const text = await (await get('/ban-do-nen/cho-o.json')).text();
-  const { features } = JSON.parse(text);
-  assert.ok(features.length > 700);
-  for (const { properties } of features) {
-    assert.deepEqual(Object.keys(properties), ['ten', 'loai', 'khu']);
-    assert.doesNotMatch(properties.ten, /https?:|(\d[ .-]?){9}/);
+test('chỗ ở khác chỉ ra ngoài với mã, loại, khu và vị trí gần đúng', async () => {
+  stop(app);
+  app = await start({});
+  base = `http://127.0.0.1:${app.server.address().port}`;
+  const text = await (await get('/api/cho-o')).text();
+  const shown = JSON.parse(text);
+  assert.equal(shown.length, STAYS.length);
+  for (const [i, stay] of shown.entries()) {
+    const real = STAYS[i];
+    assert.deepEqual(Object.keys(stay), ['ma', 'loai', 'khu', 'lat', 'lng']);
+    assert.equal(stay.ma, real.ma);
+    if (real.ten !== real.loai) assert.ok(!text.includes(real.ten), real.ten);
+    assert.ok(distanceKm(stay, real) * 1000 < STAY_RADIUS_M, 'vòng tròn chứa chỗ thật');
   }
+  // Dời mọi chỗ thật về tâm ô lưới của nó mà dữ liệu cho khách không đổi, nên không suy ngược được.
+  assert.deepEqual(publicStays(STAYS.map((stay) => ({ ...stay, ...publicPlace(stay) }))), shown);
+
+  const legs = await (await get('/api/duong-di?cho=1')).json();
+  assert.deepEqual(Object.keys(legs[0]), ['id', 'km', 'minutes', 'line']);
+  assert.equal(legs.length, 7);
+  assert.equal((await get('/api/duong-di?cho=99999')).status, 404);
+  assert.equal((await get('/api/duong-di?cho=1&lat=20')).status, 400);
+  assert.equal((await get('/api/quan-tri/cho-o/1')).status, 401);
 });
 
 test('tệp của bản đồ miễn phí nằm trên máy chủ này', async () => {
   for (const [path, type] of [
     ['/dia-hinh.js', 'text/javascript'], ['/maplibre/maplibre-gl.mjs', 'text/javascript'],
-    ['/maplibre/maplibre-gl-worker.mjs', 'text/javascript'], ['/ban-do-nen/duong.json', 'application/json'],
-    ['/ban-do-nen/song.json', 'application/json'], ['/ban-do-nen/cho-o.json', 'application/json'], ['/ban-do-nen/noi.json', 'application/json'],
+    ['/maplibre/maplibre-gl-worker.mjs', 'text/javascript'], ['/ban-do-nen/o/14/13013/7249.pbf', 'application/x-protobuf'],
+    ['/ban-do-nen/noi.json', 'application/json'],
     ['/ban-do-nen/anh/10/812/452.webp', 'image/webp'], ['/ban-do-nen/dia-hinh/10/812/452.webp', 'image/webp'],
   ]) {
     const response = await get(path);

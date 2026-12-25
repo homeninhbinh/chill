@@ -1,6 +1,6 @@
 # Web phòng Ninh Bình
 
-Khách chọn chỗ muốn chơi và số ngày. Web xếp lịch, vẽ đường đi trên bản đồ địa hình 3D, chỉ ra phòng tiện nhất rồi soạn sẵn tin nhắn Zalo để hỏi phòng.
+Khách chọn chỗ muốn chơi và số ngày. Web xếp lịch, vẽ đường đi trên bản đồ, chỉ ra phòng tiện nhất rồi soạn sẵn tin nhắn Zalo để hỏi phòng.
 
 Web chạy bằng Node.js thuần, không dùng thư viện npm. Dữ liệu nằm trong SQLite, đóng gói bằng Docker.
 
@@ -45,20 +45,22 @@ Luôn vào `/quan-tri` qua HTTPS, vì mật khẩu được gửi qua mạng.
 
 ## Thêm nhanh nhiều chỗ ở
 
-Vào `/quan-tri`, mục **Chọn chỗ ở**, mở tệp danh sách `.json`, đánh dấu những chỗ đang hợp tác rồi bấm **Thêm vào nháp**. Phòng nháp luôn giấu vị trí và khách chưa thấy.
+Vào `/quan-tri`, mục **Chỗ ở khác**, mở tệp danh sách `.json`, đánh dấu những chỗ đang hợp tác rồi bấm **Thêm vào nháp**. Khách chưa thấy phòng nháp.
 
 Danh sách lấy từ lớp địa điểm của [Overture Maps](https://overturemaps.org) 2026-12-16.0 (giấy phép CDLA Permissive 2.0, một phần Apache 2.0 và CC0), không lấy từ Google Maps. Vị trí có thể sai, nên hãy hỏi chủ nhà trước khi hiện phòng. Tệp có số điện thoại nên không đưa lên kho công khai này.
 
-## Bản đồ địa hình 3D
+## Bản đồ
 
-Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang chủ và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang `/ban-do` có mọi điểm du lịch, mọi phòng và các chỗ ở khác. Bấm một phòng thì hiện ảnh, số km và số phút tới từng điểm.
+Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang chủ và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang `/ban-do` là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
+
+Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên xã, điểm chơi và chỗ ở. Nút **Vệ tinh 3D** chuyển sang ảnh vệ tinh trên địa hình; dữ liệu của kiểu này chỉ tải khi khách bấm.
 
 ### Chuyến đi và đường xe máy
 
 - `lib/duong-di.js` tìm đường xe máy trên lưới đường `lib/luoi-duong.json.gz`, chạy ngay trên máy chủ và không gọi dịch vụ ngoài. Số phút là ước tính theo loại đường. Khi có khoá Google, lưới này tắt.
 - `lib/chuyen-di.js` chia điểm vào từng ngày sao cho chạy xe ít nhất, rồi xếp phòng theo tổng thời gian chạy xe.
 - `lib/diem-choi.js` giữ giá vé, giờ mở cửa và nguồn của chúng.
-- API chỉ nhận mã phòng và mã điểm. Phòng giấu vị trí tính đường từ tâm vòng tròn, không từ vị trí thật.
+- API chỉ nhận mã phòng và mã điểm. Đường tính từ vị trí đã làm tròn, không từ vị trí thật.
 
 ### Dữ liệu bản đồ
 
@@ -69,10 +71,11 @@ Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, n
 | Thư viện vẽ | [MapLibre GL JS](https://maplibre.org) 6.23.1, giấy phép BSD |
 | Ảnh vệ tinh | Copernicus Sentinel-2, chụp ngày 27/4/2024, đã chỉnh màu |
 | Độ cao | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) của Tilezen Joerd |
-| Chỗ ở (chấm trắng) | Overture Maps 2026-12-16.0, giấy phép CDLA Permissive 2.0, Apache 2.0 và CC0 |
-| Đường, sông, tên xã, lưới đường xe máy | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
+| Chỗ ở khác | Overture Maps 2026-12-16.0, giấy phép CDLA Permissive 2.0, Apache 2.0 và CC0 |
+| Đường, sông, ruộng, tên xã, lưới đường xe máy | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
+| Hình nhà cửa | Overture Maps, gộp từ OpenStreetMap, Microsoft ML Buildings và Google Open Buildings, giấy phép ODbL |
 
-Chấm trắng là các chỗ ở khác, lấy từ `public/ban-do-nen/cho-o.json`. Bấm vào thì hiện tên và nút Zalo của web, không hiện số của chỗ đó. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp này. Chấm trắng ẩn khi khách đang xem một phòng, và không có trên bản đồ Google.
+Các chỗ ở khác nằm trong `lib/cho-o.json`. Khách chỉ nhận mã, loại, khu và vị trí gần đúng qua `/api/cho-o`; tên và toạ độ thật không rời máy chủ. Khách nhắn mã qua Zalo thì vào `/quan-tri`, mục **Chỗ ở khác**, để tra. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp, giữ nguyên `ma` của các dòng khác. Các chỗ này không có trên bản đồ Google.
 
 Trên điện thoại, bản đồ tải ô độ cao thưa hơn, vẽ tối đa ở độ nét 2x và tự giảm độ nét khi máy vẽ chậm. Khách bật tiết kiệm dữ liệu thì phải bấm nút mới tải bản đồ.
 
@@ -84,7 +87,7 @@ Muốn làm mới dữ liệu:
 cd scripts/ban-do-nen
 pip install -r requirements.txt
 python tai-overture.py /tmp/overture
-python ve-duong-song.py /tmp/overture ../../public/ban-do-nen
+python ve-o-ban-do.py /tmp/overture ../../public/ban-do-nen
 python ve-luoi-duong.py /tmp/overture ../../lib/luoi-duong.json.gz
 python cat-anh-dia-hinh.py ../../public/ban-do-nen
 ```
@@ -93,7 +96,7 @@ python cat-anh-dia-hinh.py ../../public/ban-do-nen
 
 - `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`.
 - `lib/seo.js` tạo dữ liệu có cấu trúc, `/sitemap.xml`, `/robots.txt` và `/llms.txt`. Các tệp này chỉ có khi đặt `PUBLIC_URL` (trừ `/robots.txt`).
-- Phòng giấu vị trí không có toạ độ hay địa chỉ trong dữ liệu có cấu trúc. Phòng mẫu không vào sitemap và có `noindex`.
+- Phòng không có toạ độ hay địa chỉ trong dữ liệu có cấu trúc. Phòng mẫu không vào sitemap và có `noindex`.
 - Để Google biết web nhanh hơn: vào [Google Search Console](https://search.google.com/search-console), thêm `https://nb.ap.vn`, chọn cách xác minh "Thẻ HTML", dán thẻ vào `/quan-tri`, mục **Cài đặt**, rồi gửi `sitemap.xml`. [Bing Webmaster](https://www.bing.com/webmasters) làm tương tự.
 
 ## Google Maps, không bắt buộc
@@ -141,14 +144,15 @@ Không chạy `docker compose down -v`, vì `-v` xoá volume chứa toàn bộ d
 
 ## Giấu vị trí
 
-Phòng chọn "Giấu vị trí" (`exact = false`):
+Mọi chỗ ở trên web chỉ hiện khu vực gần đúng và không có chỉ đường tới nơi. Khách nhắn Zalo, chốt xong thì bạn tự gửi vị trí.
 
 - `publicPlace` trong `lib/geo.js` làm tròn vị trí theo ô lưới cố định. Vị trí thật luôn cách điểm làm tròn dưới 400 m.
+- Các chỗ ở khác được rải đều quanh tâm ô lưới (`lib/cho-o.js`), nên từ chấm trên bản đồ không suy ra được chỗ thật.
 - Mọi khoảng cách và lịch trình đều tính từ điểm làm tròn.
 - `toPublic` trong `lib/store.js` là nơi duy nhất tạo dữ liệu cho khách, và chỉ liệt kê trường được phép. Toạ độ thật, địa chỉ và ghi chú riêng không đi qua đây.
 - Ảnh tải lên bị xoá GPS và thông tin máy ảnh. Web không nhận ra được biển hiệu hay số nhà trong ảnh, nên bạn cần tự kiểm tra.
 
-Kho GitHub này công khai. Không đưa `.env` hoặc thư mục `data` lên kho.
+Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và toạ độ trong `lib/cho-o.json` (dữ liệu mở của Overture). Không đưa `.env` hoặc thư mục `data` lên kho.
 
 ## Cấu trúc
 
@@ -165,7 +169,9 @@ Kho GitHub này công khai. Không đưa `.env` hoặc thư mục `data` lên kh
 | `lib/auth.js` | Đăng nhập, giới hạn số lần thử |
 | `Caddyfile` | HTTPS cho tên miền |
 | `public/` | Giao diện khách và trang quản trị |
-| `public/dia-hinh.js` | Bản đồ địa hình 3D miễn phí |
+| `public/nen-ban-do.js` | Phần chung của bản đồ miễn phí: màu sắc, kiểu phẳng và vệ tinh 3D |
+| `public/dia-hinh.js`, `public/bang-keo.js` | Trang bản đồ kín màn hình và bảng kéo |
+| `lib/cho-o.js` | Giấu tên và vị trí của các chỗ ở khác |
 | `public/ban-do.js` | Bản đồ Google |
 | `public/ghim.js` | Ghim và vòng tròn dùng chung cho hai bản đồ |
 | `google/` | Kiểu bản đồ để tải lên Google Cloud |

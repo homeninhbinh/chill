@@ -2,18 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HIDDEN_RADIUS_M, SIGHTS, distanceKm, parsePlace, publicPlace } from '../lib/geo.js';
 
-test('vị trí thật luôn nằm trong vòng tròn của phòng giấu vị trí', () => {
+test('vị trí thật luôn nằm trong vòng tròn quanh phòng', () => {
   for (let lat = 20.15; lat < 20.4; lat += 0.00071) {
     for (let lng = 105.8; lng < 106; lng += 0.0037) {
-      const shown = publicPlace({ lat, lng, exact: false });
+      const shown = publicPlace({ lat, lng });
       assert.ok(distanceKm({ lat, lng }, shown) * 1000 < HIDDEN_RADIUS_M);
     }
   }
 });
 
 test('hai phòng trong cùng ô lưới có vị trí công khai giống hệt nhau', () => {
-  const a = publicPlace({ lat: 20.2461, lng: 105.9242, exact: false });
-  const b = publicPlace({ lat: 20.2439, lng: 105.9258, exact: false });
+  const a = publicPlace({ lat: 20.2461, lng: 105.9242 });
+  const b = publicPlace({ lat: 20.2439, lng: 105.9258 });
   assert.deepEqual(a, b);
 });
 

@@ -1,200 +1,314 @@
-// Bản đồ địa hình 3D miễn phí: ảnh vệ tinh, độ cao, đường và sông đều nằm trên chính máy chủ này.
-// Dữ liệu trong trang chỉ có vị trí công khai: phòng giấu vị trí đã được làm tròn từ máy chủ.
+// Trang bản đồ kín màn hình: phòng của web, điểm du lịch và các chỗ ở khác.
+// Dữ liệu trong trang chỉ có vị trí gần đúng của chỗ ở, đã được làm tròn từ máy chủ.
 
 const VERSION = new URL(import.meta.url).search;
-const [{ pin }, { sendToZalo }, {
-  GOLD, boundsOf, collection, feature, lngLat, look, names, openMap, reducedMotion, settled, small, stackLevels, tidy,
-}] = await Promise.all(['/ghim.js', '/zalo.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
+const [{ pin, ring }, { sendToZalo }, { dragSheet }, {
+  BLUE, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, reliefButton, settled, showArea, small, stackLevels, tidy,
+}] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
 const box = document.getElementById('ban-do');
 const status = document.getElementById('bd-bao');
-const list = document.querySelector('[data-danh-sach]');
-const articles = [...document.querySelectorAll('[data-phong]')];
-const placeCard = document.querySelector('[data-cho-o]');
 const search = document.querySelector('[data-tim]');
+const results = document.querySelector('[data-kq]');
+const clearButton = document.querySelector('[data-xoa]');
+const header = document.querySelector('.bd-tren');
+const cards = [...document.querySelectorAll('[data-the]')];
+const card = (key) => cards.find((node) => node.dataset.the === key);
+const sheet = dragSheet({
+  sheet: document.querySelector('[data-tam]'), body: document.querySelector('.bd-trong'), handle: document.querySelector('[data-tay]'),
+  // Nút nổi và dòng ghi nguồn luôn nằm ngay trên mép bảng. Bảng kéo cao thì chúng nằm khuất phía sau.
+  onMove: (visible) => document.documentElement.style.setProperty('--bang', `${Math.min(visible, innerHeight * 0.46)}px`),
+});
+
 let map = null;
-let selected = data.selected;
-let places = [];
+let stays = [];
+let selected = { kind: 'tat-ca' };
+let filter = null;
 const sightPins = new Map();
 const roomPins = new Map();
+const START = boundsOf([...data.sights, ...data.rooms.map((room) => room.place)].map(lngLat));
+const arrange = () => tidy(document.querySelector('.bd-khung'), [...roomPins.values(), ...sightPins.values()]);
+const empty = () => ({ type: 'geojson', data: collection([]) });
+// Phần bản đồ đang bị ô tìm kiếm và bảng thông tin che.
+const covered = () => (small ? { top: header.offsetHeight, bottom: Math.min(sheet.visible(), innerHeight * 0.46) } : {});
+const stayName = ({ loai, khu }) => `${loai || 'Chỗ ở'} khu ${khu}`;
 
-const lines = [{ id: 'noi_diem', source: 'noi_diem', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': GOLD, 'line-width': ['case', ['get', 'gan'], 5, 2.5], 'line-opacity': ['case', ['get', 'gan'], 1, 0.75] } }];
+const ROUND = { 'line-cap': 'round', 'line-join': 'round' };
+const lines = [
+  { id: 'duong-phu', source: 'duong_di', type: 'line', filter: ['!', ['get', 'chinh']], layout: ROUND, paint: { 'line-color': '#7fa6de', 'line-width': 4, 'line-opacity': 0.75 } },
+  { id: 'duong-chinh-vien', source: 'duong_di', type: 'line', filter: ['get', 'chinh'], layout: ROUND, paint: { 'line-color': '#ffffff', 'line-width': 10 } },
+  { id: 'duong-chinh', source: 'duong_di', type: 'line', filter: ['get', 'chinh'], layout: ROUND, paint: { 'line-color': BLUE, 'line-width': 6 } },
+];
 const dots = [
   { id: 'cho-o', source: 'cho_o', type: 'circle', paint: {
-    'circle-color': '#ffffff', 'circle-stroke-color': '#1d4a45',
-    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2, 12, 3.5, 15, 7],
-    'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.75, 14, 2],
+    'circle-color': '#c9552f', 'circle-stroke-color': '#ffffff',
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 12, 4, 15, 8],
+    'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 2],
   } },
-  { id: 'cho-o-chon', source: 'cho_o_chon', type: 'circle', paint: { 'circle-color': GOLD, 'circle-radius': 10, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } },
-  { ...names('ten-cho-o', 'cho_o', true, { 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-max-width': 9 }, { 'text-color': '#ffffff', 'text-halo-color': '#22332f' }), minzoom: 13.5 },
+  { id: 'cho-o-chon', source: 'cho_o_chon', type: 'circle', paint: { 'circle-color': '#c9552f', 'circle-radius': 11, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } },
 ];
-const empty = () => ({ type: 'geojson', data: collection([]) });
-const START = boundsOf([...data.sights, ...data.rooms.map((room) => room.place)].map(lngLat));
-const arrange = () => tidy(box, [...roomPins.values(), ...sightPins.values()]);
 
-// Đường xe máy thật từ phòng tới từng điểm. Chưa có thì tạm nối thẳng.
+// Đường xe máy từ chỗ ở tới từng điểm du lịch. `key` là phong=… hoặc cho=….
 const roads = new Map();
-async function drawRoads(room) {
-  const draw = (paths) => map.getSource('noi_diem').setData(collection(data.sights.map((sight) =>
-    feature('LineString', paths?.[sight.id] ?? [lngLat(room.place), lngLat(sight)], { gan: sight.id === room.sights[0].id }))));
-  if (!roads.has(room.id)) {
-    const response = await fetch(`/api/duong-di?phong=${room.id}`).catch(() => null);
-    roads.set(room.id, response?.ok ? await response.json() : null);
+async function loadRoads(key) {
+  if (!roads.has(key)) {
+    const response = await fetch(`/api/duong-di?${key}`).catch(() => null);
+    if (!response?.ok) return null;
+    roads.set(key, await response.json());
   }
-  if (selected === room.id) draw(roads.get(room.id));
+  return roads.get(key);
 }
 
-function select(id, { focus = true, move = true } = {}) {
-  selected = id;
-  placeCard.hidden = true;
-  const room = data.rooms.find((item) => item.id === id);
-  list.hidden = Boolean(room);
-  for (const article of articles) article.hidden = article.dataset.phong !== id;
-  if (focus) {
-    const heading = (room ? articles.find((article) => !article.hidden) : list).querySelector('h1');
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
+function drawRoads(legs, chosen) {
+  map?.getSource('duong_di').setData(collection(legs
+    .map((leg) => feature('LineString', leg.line, { chinh: leg.id === chosen }))));
+  for (const [id, item] of sightPins) {
+    const leg = legs.find((one) => one.id === id);
+    item.setDistance(leg ? `${leg.minutes} phút` : null);
+    item.node.classList.toggle('ghim-chon', id === chosen);
+    item.rank = id === chosen ? 15 : leg ? 10 - leg.minutes / 100 : 1;
+    item.marker.getElement().style.zIndex = Math.round(item.rank);
   }
-  document.querySelector('.bd-bang').scrollTop = 0;
-  if (map) show(room, { move });
+  if (map) arrange();
 }
 
-// Các chỗ ở khác chỉ hiện khi khách chưa chọn phòng, để trang phòng tập trung vào phòng đó.
-function showPlaces(visible, chosen) {
-  for (const layer of ['cho-o', 'ten-cho-o']) map.setLayoutProperty(layer, 'visibility', visible ? 'visible' : 'none');
-  map.getSource('cho_o_chon').setData(collection(chosen ? [chosen] : []));
-}
-
-function selectPlace(place) {
-  select(null, { focus: false, move: false });
-  list.hidden = true;
-  placeCard.hidden = false;
-  const heading = placeCard.querySelector('h1');
-  heading.textContent = place.properties.ten;
-  const ask = placeCard.querySelector('[data-tin]');
-  if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${place.properties.ten}, ${place.properties.khu}. Còn phòng trống không ạ?`;
-  placeCard.querySelector('[data-cho-o-loai]').textContent = [place.properties.loai, place.properties.khu].filter(Boolean).join(', ');
-  heading.focus({ preventScroll: true });
-  if (!map) return;
-  showPlaces(true, place);
-  map[reducedMotion ? 'jumpTo' : 'flyTo']({ center: place.geometry.coordinates, zoom: Math.max(map.getZoom(), 14) });
-}
-
-const searchable = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
-
-function findPlaces() {
-  const words = searchable(search.value).split(/\s+/).filter(Boolean);
-  const found = words.length ? places.filter(({ properties }) => {
-    const name = searchable(`${properties.ten} ${properties.khu}`);
-    return words.every((word) => name.includes(word));
-  }) : [];
-  document.querySelector('[data-tim-bao]').textContent = !words.length ? ''
-    : found.length > 8 ? `Có ${found.length} chỗ, đang hiện 8 chỗ đầu. Gõ thêm để thu hẹp.` : `Có ${found.length} chỗ.`;
-  document.querySelector('[data-tim-ra]').replaceChildren(...found.slice(0, 8).map((place) => {
+async function showRides(node, key, place) {
+  const wanted = selected;
+  const list = node.querySelector('[data-km]');
+  list.replaceChildren();
+  const legs = await loadRoads(key);
+  if (selected !== wanted) return;
+  if (!legs?.length) {
+    bring(lngLat(place), 13);
+    list.append(Object.assign(document.createElement('li'), { textContent: 'Chưa xem được đường đi lúc này.' }));
+    return;
+  }
+  const choose = (id) => {
+    drawRoads(legs, id);
+    for (const button of list.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.toi === id));
+    if (!map) return;
+    if (sheet.stop() === 'cao') sheet.go('giua');
+    look(map, boundsOf([...ring(place).map(lngLat), ...legs.find((leg) => leg.id === id).line]), { padding: covered(), maxZoom: 15 });
+  };
+  list.append(...legs.map((leg) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button' });
+    button.dataset.toi = leg.id;
+    const name = Object.assign(document.createElement('span'), { textContent: data.sights.find(({ id }) => id === leg.id).name });
+    const far = Object.assign(document.createElement('b'), { textContent: `${leg.minutes} phút` });
+    const km = Object.assign(document.createElement('small'), { textContent: `${leg.km.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km` });
+    far.append(km);
+    button.append(name, far);
+    button.addEventListener('click', () => choose(leg.id));
     const row = document.createElement('li');
-    const button = document.createElement('button');
-    const text = document.createElement('span');
-    button.type = 'button';
-    text.textContent = `${place.properties.ten}, ${place.properties.khu}`;
-    button.append(text);
-    button.addEventListener('click', () => selectPlace(place));
+    row.append(button);
+    return row;
+  }));
+  // Mở ra là thấy ngay đường tới điểm gần nhất.
+  choose(legs[0].id);
+}
+
+// Chỉ dời bản đồ khi chỗ vừa chọn đang khuất hoặc sát mép, giống thói quen dùng bản đồ thường ngày.
+function bring(point, zoom = 0) {
+  if (!map) return;
+  const { top = 0, bottom = 0 } = covered();
+  const { x, y } = map.project(point);
+  const { clientWidth, clientHeight } = map.getContainer();
+  const seen = x > 50 && x < clientWidth - 50 && y > top + 60 && y < clientHeight - bottom - 60;
+  if (seen && map.getZoom() >= zoom) return;
+  map[reducedMotion ? 'jumpTo' : 'easeTo']({
+    center: point, zoom: Math.max(map.getZoom(), zoom), offset: [0, (top - bottom) / 2], duration: 500,
+  });
+}
+
+const placeOf = ({ kind, item }) => (kind === 'phong' ? item.place : { ...item, radius: data.stayRadius });
+
+function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
+  const before = selected;
+  selected = next;
+  const { kind, item } = next;
+  const node = card(kind === 'phong' ? `phong:${item.id}` : kind === 'diem' ? `diem:${item.id}` : kind);
+  for (const other of cards) other.hidden = other !== node;
+  sheet.go(kind === 'tat-ca' ? 'thap' : 'giua');
+  document.querySelector('.bd-trong').scrollTop = 0;
+  if (kind === 'cho') {
+    const title = stayName(item);
+    node.querySelector('[data-cho-ten]').textContent = title;
+    node.querySelector('[data-cho-khu]').textContent = `Mã ${item.ma}`;
+    const ask = node.querySelector('[data-tin]');
+    if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${title}, mã ${item.ma}. Còn phòng trống không ạ?`;
+  }
+  if (focus) node.querySelector('h1').focus({ preventScroll: true });
+  // Nút quay lại của điện thoại sẽ đóng thẻ đang xem thay vì rời trang.
+  if (remember && kind !== 'tat-ca') history[before.kind === 'tat-ca' ? 'pushState' : 'replaceState']({ the: true }, '');
+  drawSelection();
+  if (kind === 'phong') showRides(node, `phong=${item.id}`, item.place);
+  if (kind === 'cho') showRides(node, `cho=${item.ma}`, item);
+  if (kind === 'diem') bring(lngLat(placeOf(next)), zoom);
+}
+
+function close() {
+  if (selected.kind === 'tat-ca') return;
+  if (history.state?.the) history.back();
+  else select({ kind: 'tat-ca' }, { focus: false });
+}
+
+function drawSelection() {
+  if (!map) return;
+  const { kind, item } = selected;
+  const home = kind === 'phong' || kind === 'cho';
+  drawRoads([], kind === 'diem' ? item.id : null);
+  showArea(map, home ? placeOf(selected) : null);
+  map.getSource('cho_o_chon').setData(collection(kind === 'cho' ? [feature('Point', lngLat(item))] : []));
+  // Đang xem một chỗ ở thì các chỗ khác mờ đi, để thấy rõ đường tới điểm chơi.
+  map.setPaintProperty('cho-o', 'circle-opacity', home ? 0.25 : 1);
+  map.setPaintProperty('cho-o', 'circle-stroke-opacity', home ? 0.25 : 1);
+  const kinds = filter && !['phong', 'diem'].includes(filter);
+  map.setLayoutProperty('cho-o', 'visibility', !filter || kinds ? 'visible' : 'none');
+  map.setFilter('cho-o', kinds ? ['==', ['get', 'loai'], filter] : null);
+  for (const [id, pinned] of roomPins) {
+    const chosen = kind === 'phong' && item.id === id;
+    pinned.marker.getElement().hidden = Boolean(filter && filter !== 'phong' && !chosen);
+    pinned.node.classList.toggle('ghim-chon', chosen);
+    pinned.node.classList.toggle('ghim-an', home && !chosen);
+    pinned.rank = chosen ? 20 : home ? 0 : 15;
+    pinned.marker.getElement().style.zIndex = pinned.rank;
+  }
+  arrange();
+}
+
+function setFilter(next) {
+  filter = filter === next ? null : next;
+  for (const button of document.querySelectorAll('[data-loc]')) button.setAttribute('aria-pressed', String(button.dataset.loc === filter));
+  if (selected.kind !== 'tat-ca') close();
+  drawSelection();
+}
+
+// Tìm trong điểm du lịch, phòng của web, và các chỗ ở theo loại, khu hoặc mã.
+const searchable = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+function find() {
+  const words = searchable(search.value).split(/\s+/).filter(Boolean);
+  clearButton.hidden = !search.value;
+  results.hidden = !words.length;
+  if (!words.length) return;
+  const code = /^(?:ma\s*)?(\d+)$/.exec(searchable(search.value).trim())?.[1];
+  const has = (text) => words.every((word) => searchable(text).includes(word));
+  const found = [
+    ...data.sights.filter(({ name }) => has(name)).map((item) => ({ kind: 'diem', item, name: item.name, note: 'Chỗ chơi' })),
+    ...data.rooms.filter(({ name }) => has(name)).map((item) => ({ kind: 'phong', item, name: item.name, note: item.price })),
+    ...stays.filter((stay) => (code ? String(stay.ma) === code : has(stayName(stay)))).map((item) => ({ kind: 'cho', item, name: stayName(item), note: `Mã ${item.ma}` })),
+  ];
+  const LIMIT = 20;
+  document.querySelector('[data-tim-bao]').textContent = !found.length ? 'Không thấy. Thử tên điểm chơi như Tam Cốc, hoặc loại chỗ ở như resort.'
+    : found.length > LIMIT ? `Có ${found.length} chỗ, đang hiện ${LIMIT} chỗ đầu.` : `Có ${found.length} chỗ.`;
+  document.querySelector('[data-tim-ra]').replaceChildren(...found.slice(0, LIMIT).map(({ kind, item, name, note }) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button' });
+    button.append(Object.assign(document.createElement('b'), { textContent: name }), Object.assign(document.createElement('small'), { textContent: note }));
+    button.addEventListener('click', () => {
+      search.value = '';
+      find();
+      select({ kind, item }, { zoom: 14 });
+    });
+    const row = document.createElement('li');
     row.append(button);
     return row;
   }));
 }
 
-async function loadPlaces() {
-  const response = await fetch(`/ban-do-nen/cho-o.json${VERSION}`);
-  if (!response.ok) throw new Error(`cho-o.json: ${response.status}`);
-  places = (await response.json()).features;
-  findPlaces();
-}
-
-function show(room, options) {
-  showPlaces(!room);
-  for (const [sightId, item] of sightPins) {
-    const index = room ? room.sights.findIndex((sight) => sight.id === sightId) : -1;
-    item.setDistance(room?.sights[index].label, index === 0);
-    item.rank = index < 0 ? 1 : 10 - index;
-    item.marker.getElement().style.zIndex = item.rank;
-  }
-  // Chưa chọn thì nhãn là giá; đã chọn thì phòng đó hiện tên, các phòng khác thu nhỏ.
-  for (const [roomId, item] of roomPins) {
-    const chosen = roomId === room?.id;
-    item.setName(chosen ? room.name : item.price);
-    item.setDistance(chosen && !room.place.exact ? 'quanh khu vực này' : null);
-    item.node.classList.toggle('ghim-an', Boolean(room) && !chosen);
-    item.rank = chosen ? 20 : room ? 0 : 15;
-    item.marker.getElement().style.zIndex = item.rank;
-  }
-  if (room) drawRoads(room);
-  else map.getSource('noi_diem').setData(collection([]));
-  if (options?.move === false) return;
-  if (!room) return look(map, START, options);
-  const near = room.sights.slice(0, small ? 2 : 4).map(({ id }) => data.sights.find((sight) => sight.id === id));
-  return look(map, boundsOf([room.place, ...near].map(lngLat)), options);
-}
+search.addEventListener('input', find);
+search.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') document.querySelector('[data-tim-ra] button')?.click();
+});
+clearButton.addEventListener('click', () => { search.value = ''; find(); search.focus(); });
+const roomById = (id) => data.rooms.find((room) => room.id === id);
+const sightById = (id) => data.sights.find((sight) => sight.id === id);
 
 document.addEventListener('click', (event) => {
   sendToZalo(event);
-  const chosen = event.target.closest('[data-chon]');
-  if (chosen) select(chosen.dataset.chon);
-  if (event.target.closest('[data-ve]')) select(null);
-  const flight = event.target.closest('[data-bay]');
-  const sight = flight && data.sights.find((item) => item.id === flight.dataset.bay);
-  if (sight && map) map[reducedMotion ? 'jumpTo' : 'flyTo']({ center: lngLat(sight), zoom: 14, pitch: 62 });
+  const at = (name) => event.target.closest(`[data-${name}]`);
+  if (at('chon')) select({ kind: 'phong', item: roomById(at('chon').dataset.chon) }, { zoom: 13 });
+  if (at('bay')) select({ kind: 'diem', item: sightById(at('bay').dataset.bay) }, { zoom: 13.5 });
+  if (at('ve')) close();
+  if (at('loc')) setFilter(at('loc').dataset.loc);
+  if (!results.hidden && !event.target.closest('.bd-tren')) { search.value = ''; find(); }
 });
+addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+addEventListener('popstate', () => { if (selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false }); });
+
+async function loadStays() {
+  const response = await fetch('/api/cho-o');
+  if (!response.ok) throw new Error(`cho-o: ${response.status}`);
+  stays = await response.json();
+}
 
 async function open() {
   // Thiếu danh sách chỗ ở thì phòng và điểm du lịch vẫn hiện bình thường.
-  search?.addEventListener('input', findPlaces);
-  const placesReady = loadPlaces().catch(console.error);
-  if (selected) select(selected, { focus: false });
+  const staysReady = loadStays().catch(console.error);
   const opened = await openMap({
-    box, bounds: START, cooperative: window !== top, rooms: data.rooms, sights: data.sights,
-    sources: { noi_diem: empty(), cho_o: empty(), cho_o_chon: empty() }, lines, dots,
+    box, bounds: START, cooperative: window !== top, sights: data.sights,
+    sources: { duong_di: empty(), cho_o: empty(), cho_o_chon: empty() }, lines, dots,
   });
   map = opened.map;
-  const { Marker } = opened.library;
-  placesReady.then(() => map.getSource('cho_o').setData(collection(places)));
+  const { Marker, GeolocateControl } = opened.library;
+  staysReady.then(() => map.getSource('cho_o').setData(collection(stays.map((stay) => feature('Point', lngLat(stay), { ma: stay.ma, loai: stay.loai })))));
+
+  // Vị trí của khách chỉ dùng để vẽ chấm xanh trong trình duyệt này.
+  const locate = new GeolocateControl({ trackUserLocation: true, fitBoundsOptions: { maxZoom: 14 }, positionOptions: { enableHighAccuracy: true } });
+  map.addControl(locate, 'bottom-right');
+  const say = (text) => {
+    const note = document.createElement('p');
+    note.className = 'bd-nhac';
+    note.setAttribute('role', 'status');
+    note.textContent = text;
+    box.append(note);
+    setTimeout(() => note.remove(), 5000);
+  };
+  locate.on('outofmaxbounds', () => say('Bạn đang ở ngoài khu vực Ninh Bình.'));
+  locate.on('error', () => say('Chưa lấy được vị trí. Hãy cho phép trình duyệt dùng vị trí.'));
 
   for (const sight of data.sights) {
     const item = pin(sight);
-    item.marker = new Marker({ element: item.node, anchor: 'bottom', opacityWhenCovered: '1' }).setLngLat(lngLat(sight)).addTo(map);
+    item.node.addEventListener('click', (event) => { event.stopPropagation(); select({ kind: 'diem', item: sight }); });
+    item.marker = new Marker({ element: item.node, anchor: 'center', opacityWhenCovered: '1' }).setLngLat(lngLat(sight)).addTo(map);
     sightPins.set(sight.id, item);
   }
   const levels = stackLevels(data.rooms);
   for (const [i, room] of data.rooms.entries()) {
     const item = pin({ name: room.price, photo: room.photo, className: 'ghim-phong', icon: data.roomIcon });
-    item.price = room.price;
-    item.node.addEventListener('click', () => select(room.id));
-    item.marker = new Marker({ element: item.node, anchor: room.place.exact ? 'bottom' : 'center', offset: [0, -levels[i] * (small ? 80 : 100)], opacityWhenCovered: '1' })
+    item.node.addEventListener('click', (event) => { event.stopPropagation(); select({ kind: 'phong', item: room }); });
+    item.marker = new Marker({ element: item.node, anchor: 'center', offset: [0, -levels[i] * 42], opacityWhenCovered: '1' })
       .setLngLat(lngLat(room.place)).addTo(map);
     roomPins.set(room.id, item);
   }
-  map.on('click', 'vung', (event) => select(event.features[0].properties.id));
-  // Vùng chạm rộng hơn chấm, để dễ bấm trên điện thoại.
+  // Vùng chạm rộng hơn chấm, để dễ bấm trên điện thoại. Bấm chỗ trống thì đóng thẻ đang xem.
   map.on('click', ({ point }) => {
-    const reach = 12;
-    const near = map.queryRenderedFeatures([[point.x - reach, point.y - reach], [point.x + reach, point.y + reach]], { layers: ['cho-o'] });
-    if (!near.length || map.queryRenderedFeatures(point, { layers: ['vung'] }).length) return;
+    const reach = 14;
+    const near = map.getLayoutProperty('cho-o', 'visibility') === 'none' ? []
+      : map.queryRenderedFeatures([[point.x - reach, point.y - reach], [point.x + reach, point.y + reach]], { layers: ['cho-o'] });
+    if (!near.length) return close();
     const away = ({ geometry }) => {
       const spot = map.project(geometry.coordinates);
       return Math.hypot(spot.x - point.x, spot.y - point.y);
     };
-    const { properties, geometry } = near.sort((a, b) => away(a) - away(b))[0];
-    selectPlace(feature('Point', geometry.coordinates, { ...properties }));
+    const { ma } = near.sort((a, b) => away(a) - away(b))[0].properties;
+    select({ kind: 'cho', item: stays.find((stay) => stay.ma === ma) });
   });
+  // Bắt đầu kéo bản đồ thì hạ bảng thông tin xuống cho rộng chỗ.
+  map.on('dragstart', () => { if (sheet.stop() !== 'thap') sheet.go('thap'); });
   map.on('moveend', arrange);
-  show(data.rooms.find((room) => room.id === selected), { instant: true });
+  reliefButton(map, document.querySelector('[data-lop]'));
+
+  look(map, START, { instant: true, padding: covered() });
+  const room = roomById(data.selected);
+  if (room) {
+    select({ kind: 'phong', item: room }, { focus: false, remember: false });
+  } else drawSelection();
   status.textContent = '';
-  arrange();
   await settled(map);
   arrange();
 }
 
 open().catch((error) => {
   console.error(error);
-  status.textContent = 'Chưa mở được bản đồ lúc này. Bạn vẫn xem được thông tin phòng và khoảng cách.';
+  status.textContent = 'Chưa mở được bản đồ lúc này. Bạn vẫn xem được thông tin phòng và chỗ chơi ở bảng bên dưới.';
 });

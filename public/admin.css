@@ -42,6 +42,7 @@
 .can-xem { margin-top: .4rem; padding: .4rem .7rem; border-radius: 8px; background: #fbe9b0; }
 .dang-nhap { max-width: 24rem; margin: 12vh auto 0; }
 .qt p + .tai-anh { margin-top: 1rem; }
+.tra-ma { margin-bottom: 2.5rem; }
 .loc-cho { margin: 1.5rem 0 .75rem; }
 .ds-cho li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #ccd8d3; }
 .ds-cho li > a { flex: none; }

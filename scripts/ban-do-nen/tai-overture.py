@@ -1,4 +1,4 @@
-"""Tải đường, sông và tên xã quanh Ninh Bình từ Overture Maps (dữ liệu OpenStreetMap, giấy phép ODbL).
+"""Tải đường, sông, tên xã, cây xanh và nhà cửa quanh Ninh Bình từ Overture Maps (dữ liệu OpenStreetMap, giấy phép ODbL).
 
 Chạy: python tai-overture.py THU_MUC_TAM
 Chỉ đọc phần tệp Parquet có dữ liệu trong vùng, không tải cả thế giới.
@@ -21,6 +21,9 @@ TABLES = [
     ('transportation', 'segment', ['subtype', 'class', 'names', 'connectors', 'access_restrictions']),
     ('base', 'water', ['subtype', 'class', 'names']),
     ('divisions', 'division', ['subtype', 'names']),
+    ('base', 'land_use', ['subtype', 'class', 'names']),
+    ('base', 'land', ['subtype', 'class', 'names']),
+    ('buildings', 'building', ['sources']),
 ]
 
 

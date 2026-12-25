@@ -1,4 +1,4 @@
-// Bản đồ Google. Dữ liệu trong trang chỉ có vị trí công khai: phòng giấu vị trí đã được làm tròn từ máy chủ.
+// Bản đồ Google. Dữ liệu trong trang chỉ có vị trí gần đúng của phòng, đã được làm tròn từ máy chủ.
 
 const { pin, ring } = await import(`/ghim.js${new URL(import.meta.url).search}`);
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
@@ -65,7 +65,7 @@ async function overview() {
     for (const [roomId, item] of roomPins) {
       const chosen = roomId === id;
       item.setName(chosen ? room.name : item.price);
-      item.setDistance(chosen && !room.place.exact ? 'quanh khu vực này' : null);
+      item.setDistance(chosen ? 'quanh khu vực này' : null);
       item.node.classList.toggle('ghim-an', Boolean(room) && !chosen);
       item.marker.style.zIndex = chosen ? 2 : 1;
     }
@@ -110,21 +110,19 @@ async function overview() {
   }
   const stacked = new Map();
   for (const room of data.rooms) {
-    const { lat, lng, exact } = room.place;
-    if (!exact) {
-      const area = new library.Polygon3DInteractiveElement({
-        path: ring(room.place), strokeColor: GOLD, strokeWidth: 4, fillColor: `${GOLD}55`, drawsOccludedSegments: true,
-      });
-      area.addEventListener('gmp-click', () => select(room.id));
-      map.append(area);
-    }
-    // Phòng giấu vị trí trong cùng ô lưới có tâm trùng nhau, nên xếp nhãn chồng lên trên.
+    const { lat, lng } = room.place;
+    const area = new library.Polygon3DInteractiveElement({
+      path: ring(room.place), strokeColor: GOLD, strokeWidth: 4, fillColor: `${GOLD}55`, drawsOccludedSegments: true,
+    });
+    area.addEventListener('gmp-click', () => select(room.id));
+    map.append(area);
+    // Phòng trong cùng ô lưới có tâm trùng nhau, nên xếp nhãn chồng lên trên.
     const key = `${lat},${lng}`;
     const level = stacked.get(key) ?? 0;
     stacked.set(key, level + 1);
     const marker = new library.MarkerInteractiveElement({
-      position: { lat, lng }, title: exact ? room.name : `${room.name}, vị trí gần đúng`,
-      anchorTop: `${(exact ? -100 : -50) - level * 105}%`,
+      position: { lat, lng }, title: `${room.name}, vị trí gần đúng`,
+      anchorTop: `${-50 - level * 105}%`,
     });
     const item = pin({ name: room.price, photo: room.photo, className: 'ghim-phong' });
     marker.append(item.node);
@@ -166,15 +164,14 @@ async function roomMap() {
       if (shown !== id) return;
       if (!response.ok) throw new Error(route.error);
       const km = (route.meters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-      const about = route.approximate ? 'Khoảng ' : '';
       const vehicle = route.mode === 'xe-may' ? 'đi xe máy' : 'đi ô tô';
       write(
         ['p', `Tới ${sight.name}`],
-        ['b', `${about}${km} km, ${route.minutes} phút ${vehicle}`],
+        ['b', `Khoảng ${km} km, ${route.minutes} phút ${vehicle}`],
         route.mode === 'xe-may'
           ? ['p', 'Đường xe máy của Google đang thử nghiệm, có thể thiếu lối đi hoặc chưa phải đường tốt nhất.']
           : ['p', 'Google chưa có đường xe máy cho chặng này, nên đây là đường ô tô.'],
-        ...(route.approximate ? [['p', 'Tính từ giữa khu vực, không phải từ đúng cửa phòng.']] : []),
+        ['p', 'Tính từ giữa khu vực, không phải từ đúng cửa phòng.'],
         ...route.warnings.map((warning) => ['p', warning]),
       );
       if (!map) return;
@@ -196,7 +193,7 @@ async function roomMap() {
   const { mapId } = await loadGoogle();
   maps = await google.maps.importLibrary('maps');
   const { AdvancedMarkerElement } = await google.maps.importLibrary('marker');
-  const { lat, lng, exact, radius } = room.place;
+  const { lat, lng, radius } = room.place;
   const holder = document.createElement('div');
   box.append(holder);
   map = new maps.Map(holder, {
@@ -204,14 +201,8 @@ async function roomMap() {
     clickableIcons: false, streetViewControl: false, mapTypeControl: false, fullscreenControl: false,
   });
   const bounds = new google.maps.LatLngBounds();
-  if (exact) {
-    const marker = new AdvancedMarkerElement({ map, position: { lat, lng }, title: room.name, zIndex: 100 });
-    marker.append(pin({ name: room.name, photo: room.photo, className: 'ghim-phong ghim-lon' }).node);
-    bounds.extend({ lat, lng });
-  } else {
-    new maps.Circle({ map, center: { lat, lng }, radius, strokeColor: GOLD, strokeWeight: 3, fillColor: GOLD, fillOpacity: 0.3, clickable: false });
-    for (const point of ring(room.place)) bounds.extend(point);
-  }
+  new maps.Circle({ map, center: { lat, lng }, radius, strokeColor: GOLD, strokeWeight: 3, fillColor: GOLD, fillOpacity: 0.3, clickable: false });
+  for (const point of ring(room.place)) bounds.extend(point);
   sights.forEach((sight, i) => {
     const marker = new AdvancedMarkerElement({
       map, position: { lat: sight.lat, lng: sight.lng }, title: `${sight.name}, ${sight.label}`, zIndex: 50 - i,

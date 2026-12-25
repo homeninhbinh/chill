@@ -3,7 +3,7 @@
 
 const VERSION = new URL(import.meta.url).search;
 const [{ pin }, {
-  askFirst, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, settled, small, stackLevels, tidy,
+  askFirst, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, relief, reliefButton, setRelief, settled, showArea, small, stackLevels, tidy,
 }] = await Promise.all([import(`/ghim.js${VERSION}`), import(`/nen-ban-do.js${VERSION}`)]);
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
@@ -15,7 +15,8 @@ const flyButton = section.querySelector('[data-bay-thu]');
 const frame = box.parentElement;
 const caption = section.querySelector('[data-dang-bay]');
 const only = section.dataset.phong;
-const COLORS = ['#f2b705', '#ff8a5c', '#8fd8ff'];
+const fullButton = section.querySelector('[data-kin]');
+const COLORS = ['#0b63e5', '#cf4a12', '#7a3fc0'];
 
 let trip = data.trip;
 let map = null;
@@ -41,13 +42,15 @@ function drawTrip({ instant = false } = {}) {
   for (const [id, item] of roomPins) {
     const chosen = id === (trip.room ?? only);
     item.node.classList.toggle('ghim-an', !chosen);
+    item.node.classList.toggle('ghim-chon', chosen);
     item.rank = chosen ? 20 : 0;
     item.marker.getElement().style.zIndex = item.rank;
   }
+  showArea(map, data.rooms.find(({ id }) => id === (trip.room ?? only))?.place);
   const lines = trip.days.flatMap(({ line }) => line);
   const chosen = data.sights.filter((sight) => stops.has(sight.id)).map(lngLat);
   const points = [...lines, ...chosen];
-  look(map, boundsOf(points.length ? points : data.sights.map(lngLat)), { instant });
+  look(map, boundsOf(points.length ? points : data.sights.map(lngLat)), { instant, padding: { bottom: 36 } });
   flyButton.hidden = lines.length < 2;
 
   const source = map.getSource('chuyen');
@@ -69,19 +72,35 @@ const meters = ([lng, lat], [lng2, lat2]) => Math.hypot((lng2 - lng) * 104400, (
 let flight = null;
 let rider = null;
 let back = 0;
+let full = false;
+let wasFlat = true;
+let writeRelief = () => {};
+
+// Bản đồ kín màn hình thì một ngón tay kéo được bản đồ. Lúc nằm trong trang, một ngón tay vẫn cuộn trang.
+function setFull(on) {
+  if (on === full) return;
+  full = on;
+  if (on) back = scrollY;
+  frame.classList.toggle('bay-kin', on);
+  document.documentElement.classList.toggle('khoa-cuon', on);
+  if (!on) scrollTo({ top: back, behavior: 'instant' });
+  map.cooperativeGestures[on ? 'disable' : 'enable']();
+  fullButton.textContent = on ? 'Thu nhỏ' : 'Phóng to';
+  map.resize();
+}
 
 function stopFlight({ rest = true } = {}) {
   if (!flight) return;
   cancelAnimationFrame(flight.frame);
   flight = null;
-  flyButton.textContent = 'Bay thử chuyến đi';
+  flyButton.textContent = 'Bay thử chuyến';
+  fullButton.hidden = false;
   caption.hidden = true;
   box.classList.remove('bd-dang-bay');
   rider.remove();
-  frame.classList.remove('bay-kin');
-  document.documentElement.classList.remove('khoa-cuon');
-  scrollTo({ top: back, behavior: 'instant' });
-  map.resize();
+  setFull(false);
+  if (wasFlat) setRelief(map, false, { move: false });
+  writeRelief();
   if (rest) drawTrip({ instant: true });
 }
 
@@ -127,10 +146,10 @@ function fly() {
   caption.textContent = '';
   box.classList.add('bd-dang-bay');
   // Phóng bản đồ ra kín màn hình trong lúc bay, xong thì trả khách về đúng chỗ đang xem.
-  back = scrollY;
-  frame.classList.add('bay-kin');
-  document.documentElement.classList.add('khoa-cuon');
-  map.resize();
+  setFull(true);
+  fullButton.hidden = true;
+  wasFlat = !relief(map);
+  setRelief(map, true, { move: false });
   turn++;
   map.getSource('chuyen').setData(dayLines());
   map.stop();
@@ -167,7 +186,15 @@ function fly() {
 }
 
 flyButton.addEventListener('click', () => (flight ? stopFlight() : fly()));
-addEventListener('keydown', (event) => { if (event.key === 'Escape') stopFlight(); });
+fullButton.addEventListener('click', () => {
+  setFull(!full);
+  drawTrip({ instant: true });
+});
+addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  if (flight) stopFlight();
+  else if (full) fullButton.click();
+});
 
 // Đổi lựa chọn: hỏi máy chủ, rồi thay các phần liên quan trong trang.
 let request = null;
@@ -211,11 +238,11 @@ form.addEventListener('submit', (event) => { event.preventDefault(); update(); }
 
 async function open() {
   const opened = await openMap({
-    box, bounds: boundsOf(data.sights.map(lngLat)), cooperative: true, rooms: data.rooms, sights: data.sights,
+    box, bounds: boundsOf(data.sights.map(lngLat)), cooperative: true, sights: data.sights,
     sources: { chuyen: { type: 'geojson', data: collection([]) } },
     lines: [
-      { id: 'chuyen-vien', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0f2f2c', 'line-width': 8, 'line-opacity': 0.75 } },
-      { id: 'chuyen', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'mau'], 'line-width': 4.5 } },
+      { id: 'chuyen-vien', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9 } },
+      { id: 'chuyen', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'mau'], 'line-width': 5.5 } },
     ],
   });
   map = opened.map;
@@ -226,26 +253,31 @@ async function open() {
   for (const sight of data.sights) {
     const item = pin(sight);
     // Bấm điểm trên bản đồ là thêm hoặc bớt điểm đó khỏi chuyến.
-    item.node.addEventListener('click', () => {
+    item.node.addEventListener('click', (event) => {
+      event.stopPropagation();
       if (flight) return;
       form.querySelector(`[value="${sight.id}"]`).click();
     });
-    item.marker = new Marker({ element: item.node, anchor: 'bottom', opacityWhenCovered: '1' }).setLngLat(lngLat(sight)).addTo(map);
+    item.marker = new Marker({ element: item.node, anchor: 'center', opacityWhenCovered: '1' }).setLngLat(lngLat(sight)).addTo(map);
     sightPins.set(sight.id, item);
   }
   const levels = stackLevels(data.rooms);
   for (const [i, room] of data.rooms.entries()) {
-    const item = pin({ name: room.name, photo: room.photo, icon: data.roomIcon, label: room.price, className: 'ghim-phong' });
+    const item = pin({ name: small ? room.price : room.name, photo: room.photo, icon: data.roomIcon, label: small ? null : room.price, className: 'ghim-phong' });
     item.node.addEventListener('click', () => {
       if (only || flight || room.id === trip.room) return;
       picked = room.id;
       update();
     });
-    item.marker = new Marker({ element: item.node, anchor: room.place.exact ? 'bottom' : 'center', offset: [0, -levels[i] * (small ? 60 : 70)], opacityWhenCovered: '1' })
+    item.marker = new Marker({ element: item.node, anchor: 'center', offset: [0, -levels[i] * 42], opacityWhenCovered: '1' })
       .setLngLat(lngLat(room.place)).addTo(map);
     roomPins.set(room.id, item);
   }
   map.on('moveend', () => { if (!flight) arrange(); });
+  // Điện thoại: chạm vào chỗ trống trên bản đồ nhỏ là mở kín màn hình để kéo xem.
+  map.on('click', () => { if (small && !full && !flight) fullButton.click(); });
+  fullButton.hidden = false;
+  writeRelief = reliefButton(map, section.querySelector('[data-lop]'));
   drawTrip({ instant: true });
   status.textContent = '';
   arrange();
@@ -264,7 +296,7 @@ if (askFirst) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'nut';
-  button.textContent = 'Mở bản đồ 3D, khoảng 1 MB';
+  button.textContent = 'Mở bản đồ, khoảng 0,5 MB';
   button.addEventListener('click', () => { status.textContent = 'Đang mở bản đồ'; start(); });
   status.replaceChildren(button);
 } else {

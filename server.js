@@ -4,6 +4,7 @@ import { createReadStream, readFileSync, readdirSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { PUBLIC_STAYS, STAYS } from './lib/cho-o.js';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
 import { DEFAULT_TRIP, MAX_DAYS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
 import { createRoads } from './lib/duong-di.js';
@@ -27,6 +28,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
+  '.pbf': 'application/x-protobuf',
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
   '.webp': 'image/webp',
@@ -41,6 +43,8 @@ const SECURITY = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
+
+const allowLocation = (res) => res.setHeader('Permissions-Policy', SECURITY['Permissions-Policy'].replace('geolocation=()', 'geolocation=(self)'));
 
 const PLANNER_CSP = SECURITY['Content-Security-Policy'].replace("img-src 'self' blob:", "img-src 'self' blob: data:").concat("; worker-src 'self'");
 
@@ -97,7 +101,10 @@ function loadStatic() {
     if (!type) continue;
     const data = readFileSync(join(PUBLIC_DIR, name));
     hash.update(data);
-    files.set(`/${name.replaceAll('\\', '/')}`, { type, data, packed: PACKED.has(extname(name)) ? null : { br: brotli(data), gzip: gzipSync(data) } });
+    const packed = {};
+    // Nén khi có người cần lần đầu rồi giữ lại, vì bản đồ có hàng trăm ô.
+    const pack = (encoding) => (packed[encoding] ??= encoding === 'br' ? brotli(data) : gzipSync(data));
+    files.set(`/${name.replaceAll('\\', '/')}`, { type, data, pack: PACKED.has(extname(name)) ? null : pack });
   }
   return { files, version: hash.digest('hex').slice(0, 10) };
 }
@@ -145,8 +152,8 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
 
   function sendStatic(req, res, file) {
     const accepted = req.headers['accept-encoding'] ?? '';
-    const encoding = file.packed && ['br', 'gzip'].find((name) => new RegExp(`\\b${name}\\b`).test(accepted));
-    const data = encoding ? file.packed[encoding] : file.data;
+    const encoding = file.pack && ['br', 'gzip'].find((name) => new RegExp(`\\b${name}\\b`).test(accepted));
+    const data = encoding ? file.pack(encoding) : file.data;
     res.writeHead(200, {
       'Content-Type': file.type,
       'Content-Length': data.length,
@@ -250,16 +257,19 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     });
     if (!route) throw new HttpError(404, 'Google không tìm thấy đường tới điểm này.');
     if (route.full) throw new HttpError(429, 'Hôm nay đã hết lượt chỉ đường.');
-    return sendJson(req, res, 200, { ...route, approximate: !room.place.exact });
+    return sendJson(req, res, 200, route);
   }
 
-  // Bản đồ miễn phí: đường từ phòng tới mọi điểm du lịch, lấy từ lưới đường trên máy chủ này.
+  // Bản đồ miễn phí: đường từ vị trí gần đúng của phòng, hoặc của chỗ ở có mã, tới mọi điểm du lịch.
   function sendRoads(req, res, url) {
-    if ([...url.searchParams.keys()].join() !== 'phong') throw new HttpError(400, 'Chỉ nhận mã phòng.');
-    const room = store.publicRoom(url.searchParams.get('phong'));
-    if (!room) throw new HttpError(404, 'Không tìm thấy phòng này.');
+    const [[kind, id] = [], ...rest] = url.searchParams;
+    if (rest.length || !['phong', 'cho'].includes(kind)) throw new HttpError(400, 'Chỉ nhận mã phòng hoặc mã chỗ ở.');
+    const from = kind === 'phong' ? store.publicRoom(id)?.place : PUBLIC_STAYS.find((stay) => String(stay.ma) === id);
+    if (!from) throw new HttpError(404, 'Không tìm thấy chỗ ở này.');
     if (!tripLimit(clientIp(req))) throw new HttpError(429, 'Bạn xem đường quá nhiều lần. Hãy đợi vài phút.');
-    return sendJson(req, res, 200, Object.fromEntries(room.sights.map((sight) => [sight.id, roads.path(room.place, sight)])));
+    return sendJson(req, res, 200, store.sights().map((sight) => ({
+      id: sight.id, ...roads.measure(from, sight), line: roads.path(from, sight),
+    })).filter(({ line }) => line).sort((a, b) => a.minutes - b.minutes));
   }
 
   function adminState() {
@@ -288,6 +298,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const extra = {};
     switch (`${method} ${kind}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {
       case 'GET du-lieu': break;
+      case 'GET cho-o/:id': extra.stay = STAYS.find((stay) => String(stay.ma) === id); found(extra.stay); break;
       case 'PUT cai-dat': store.saveSettings(await readJson(req)); break;
       case 'POST phong': extra.id = store.createRoom(await readJson(req)); break;
       case 'PUT phong/:id': found(store.updateRoom(id, await readJson(req))); break;
@@ -319,7 +330,12 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (room) return showRoom(req, res, url, room);
     if (path === '/api/chuyen-di') return sendTrip(req, res, url);
     if (path === '/api/duong-di') return sendRoute(req, res, url);
+    if (path === '/api/cho-o' && maps.free) {
+      return sendJson(req, res, 200, PUBLIC_STAYS, { 'Cache-Control': 'public, max-age=3600' });
+    }
     if (path === '/ban-do') {
+      // Nút "Vị trí của tôi". Vị trí của khách chỉ dùng trong trình duyệt, không gửi về máy chủ.
+      if (maps.free) allowLocation(res);
       return sendMap(req, res, (view) => overviewMapPage({
         ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'),
       }));
@@ -333,7 +349,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (photo) return sendPhoto(req, res, photo[1]);
     if (path === '/quan-tri') {
       // Nút "Lấy vị trí đang đứng" khi thêm phòng.
-      res.setHeader('Permissions-Policy', SECURITY['Permissions-Policy'].replace('geolocation=()', 'geolocation=(self)'));
+      allowLocation(res);
       return sendHtml(req, res, 200, adminPage({ version }));
     }
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });

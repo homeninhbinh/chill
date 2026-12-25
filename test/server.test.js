@@ -7,10 +7,10 @@ import { createApp } from '../server.js';
 
 const PASSWORD = 'mat-khau-thu-nghiem';
 const HIDDEN = {
-  name: 'Phòng <b>Giấu</b>', price: 500000, guests: 2, place: '20.24613, 105.92427', exact: false,
+  name: 'Phòng <b>Giấu</b>', price: 500000, guests: 2, place: '20.24613, 105.92427',
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
-const SHOWN = { ...HIDDEN, name: 'Phòng Hiện', place: '20.22621, 105.93313', exact: true, note: 'Ghi chú kín' };
+const SHOWN = { ...HIDDEN, name: 'Phòng Hiện', place: '20.22621, 105.93313', note: 'Ghi chú kín' };
 const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư'];
 const photo = readFileSync(new URL('../scripts/mau/room-deluxe-nho.webp', import.meta.url));
 
@@ -48,7 +48,7 @@ after(() => {
 
 const roomUrl = (id) => app.store.publicRoom(id).url;
 
-test('phòng giấu vị trí không lộ toạ độ, địa chỉ hay ghi chú ở bất kỳ trang nào', async () => {
+test('phòng không lộ toạ độ, địa chỉ hay ghi chú ở bất kỳ trang nào', async () => {
   const url = roomUrl(ids.hidden);
   const paths = ['/', '/?gan=tam-coc', url, `${url}?diem=tam-coc&diem=trang-an`,
     `/?diem=tam-coc&diem=hoa-lu&ngay=2`, `/ban-do?phong=${ids.hidden}`,
@@ -61,24 +61,25 @@ test('phòng giấu vị trí không lộ toạ độ, địa chỉ hay ghi chú
   assert.ok(!JSON.stringify(app.store.publicRoom(ids.hidden)).match(/20\.24613|105\.92427|Bí Mật|Riêng Tư/));
 });
 
-test('khoảng cách của phòng giấu vị trí tính từ vị trí đã làm tròn', () => {
+test('khoảng cách của phòng tính từ vị trí đã làm tròn', () => {
   const before = app.store.publicRoom(ids.hidden).sights.map((sight) => sight.km);
   app.store.updateRoom(ids.hidden, { ...HIDDEN, place: '20.24401, 105.92601' });
   assert.deepEqual(app.store.publicRoom(ids.hidden).sights.map((sight) => sight.km), before);
   app.store.updateRoom(ids.hidden, HIDDEN);
 });
 
-test('chỉ phòng hiện vị trí có nút Google Maps', async () => {
-  const hidden = await (await get(roomUrl(ids.hidden))).text();
-  assert.ok(!hidden.includes('google.com/maps'));
-  assert.ok(hidden.includes('Nhắn Zalo để nhận địa chỉ chính xác'));
-  const shown = await (await get(roomUrl(ids.shown))).text();
-  assert.ok(shown.includes('google.com/maps/dir/?api=1&amp;destination=20.22621,105.93313'));
-  assert.ok(shown.includes('Bí Mật'));
-  assert.ok(!shown.includes('Ghi chú kín'));
+test('mọi phòng đều chỉ hiện khu vực, kể cả khi dữ liệu gửi lên đòi hiện vị trí', async () => {
+  const id = app.store.createRoom({ ...SHOWN, exact: true });
+  for (const room of [ids.hidden, ids.shown, id]) {
+    const page = await (await get(roomUrl(room))).text();
+    assert.ok(!page.includes('google.com/maps'));
+    assert.ok(page.includes('Nhắn Zalo để nhận địa chỉ chính xác'));
+    assert.doesNotMatch(page, /20\.22621|105\.93313|Bí Mật|Ghi chú kín/);
+  }
+  app.store.deleteRoom(id);
 });
 
-test('không cho đăng phòng giấu vị trí khi mô tả có địa chỉ', async () => {
+test('không cho đăng phòng khi mô tả có địa chỉ', async () => {
   const response = await admin('POST', 'phong', { ...HIDDEN, description: 'Nằm ở SỐ 7, ngõ bí mật.' });
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /địa chỉ/);
@@ -152,10 +153,10 @@ test('tin nhắn Zalo có lịch và tên phòng, trang phòng chỉ thêm lịc
   assert.equal((await get('/api/chuyen-di?trang=phong&phong=0000000000')).status, 404);
 });
 
-test('đường đi chỉ nhận mã phòng, không nhận toạ độ', async () => {
+test('đường đi chỉ nhận mã, không nhận toạ độ', async () => {
   const roads = await (await get(`/api/duong-di?phong=${ids.shown}`)).json();
-  assert.equal(Object.keys(roads).length, 7);
-  assert.ok(roads['tam-coc'].length > 5);
+  assert.equal(roads.length, 7);
+  assert.ok(roads.find(({ id }) => id === 'tam-coc').line.length > 5);
   assert.equal((await get('/api/duong-di?lat=20.2&lng=105.9')).status, 400);
 });
 
