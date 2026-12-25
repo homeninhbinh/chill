@@ -1,6 +1,6 @@
 # Web phòng Ninh Bình
 
-Khách xem ảnh phòng, biết phòng gần điểm du lịch nào, xếp lịch đi một ngày rồi nhắn Zalo để hỏi phòng.
+Khách chọn chỗ muốn chơi và số ngày. Web xếp lịch, vẽ đường đi trên bản đồ địa hình 3D, chỉ ra phòng tiện nhất rồi soạn sẵn tin nhắn Zalo để hỏi phòng.
 
 Web chạy bằng Node.js thuần, không dùng thư viện npm. Dữ liệu nằm trong SQLite, đóng gói bằng Docker.
 
@@ -51,9 +51,18 @@ Danh sách lấy từ lớp địa điểm của [Overture Maps](https://overtur
 
 ## Bản đồ địa hình 3D
 
-Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Bản đồ hiện ở trang chủ và trang phòng, có mọi điểm du lịch và mọi phòng. Bấm một phòng thì hiện ảnh và khoảng cách đường chim bay tới từng điểm.
+Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang chủ và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang `/ban-do` có mọi điểm du lịch, mọi phòng và các chỗ ở khác. Bấm một phòng thì hiện ảnh, số km và số phút tới từng điểm.
 
-Mọi tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, nên trình duyệt của khách không gọi sang web khác. Dữ liệu chỉ có quanh Ninh Bình.
+### Chuyến đi và đường xe máy
+
+- `lib/duong-di.js` tìm đường xe máy trên lưới đường `lib/luoi-duong.json.gz`, chạy ngay trên máy chủ và không gọi dịch vụ ngoài. Số phút là ước tính theo loại đường. Khi có khoá Google, lưới này tắt.
+- `lib/chuyen-di.js` chia điểm vào từng ngày sao cho chạy xe ít nhất, rồi xếp phòng theo tổng thời gian chạy xe.
+- `lib/diem-choi.js` giữ giá vé, giờ mở cửa và nguồn của chúng.
+- API chỉ nhận mã phòng và mã điểm. Phòng giấu vị trí tính đường từ tâm vòng tròn, không từ vị trí thật.
+
+### Dữ liệu bản đồ
+
+Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, nên trình duyệt của khách không gọi sang web khác. Dữ liệu chỉ có quanh Ninh Bình.
 
 | Phần | Nguồn |
 | --- | --- |
@@ -61,7 +70,7 @@ Mọi tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-n
 | Ảnh vệ tinh | Copernicus Sentinel-2, chụp ngày 27/4/2024, đã chỉnh màu |
 | Độ cao | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) của Tilezen Joerd |
 | Chỗ ở (chấm trắng) | Overture Maps 2026-12-16.0, giấy phép CDLA Permissive 2.0, Apache 2.0 và CC0 |
-| Đường, sông, tên xã | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
+| Đường, sông, tên xã, lưới đường xe máy | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
 
 Chấm trắng là các chỗ ở khác, lấy từ `public/ban-do-nen/cho-o.json`. Bấm vào thì hiện tên và nút Zalo của web, không hiện số của chỗ đó. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp này. Chấm trắng ẩn khi khách đang xem một phòng, và không có trên bản đồ Google.
 
@@ -74,12 +83,13 @@ cd scripts/ban-do-nen
 pip install -r requirements.txt
 python tai-overture.py /tmp/overture
 python ve-duong-song.py /tmp/overture ../../public/ban-do-nen
+python ve-luoi-duong.py /tmp/overture ../../lib/luoi-duong.json.gz
 python cat-anh-dia-hinh.py ../../public/ban-do-nen
 ```
 
 ## SEO và công cụ AI
 
-- `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`.
+- `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`.
 - `lib/seo.js` tạo dữ liệu có cấu trúc, `/sitemap.xml`, `/robots.txt` và `/llms.txt`. Các tệp này chỉ có khi đặt `PUBLIC_URL` (trừ `/robots.txt`).
 - Phòng giấu vị trí không có toạ độ hay địa chỉ trong dữ liệu có cấu trúc. Phòng mẫu không vào sitemap và có `noindex`.
 - Để Google biết web nhanh hơn: vào [Google Search Console](https://search.google.com/search-console), thêm `https://nb.ap.vn`, chọn cách xác minh "Thẻ HTML", dán thẻ vào `/quan-tri`, mục **Cài đặt**, rồi gửi `sitemap.xml`. [Bing Webmaster](https://www.bing.com/webmasters) làm tương tự.
@@ -88,7 +98,7 @@ python cat-anh-dia-hinh.py ../../public/ban-do-nen
 
 Khi `.env` có `GOOGLE_MAPS_BROWSER_KEY`, web chuyển hẳn sang bản đồ Google và chỉ tải khi khách bấm nút:
 
-- Trang chủ: địa hình 3D với mọi phòng và điểm du lịch.
+- Trang chủ: địa hình 3D với mọi phòng và điểm du lịch, không vẽ chuyến đi.
 - Trang phòng: bản đồ thường. Bấm một điểm du lịch thì hiện đường đi xe máy, số km và số phút.
 
 Hết lượt hoặc Google lỗi thì ảnh phòng, khoảng cách và nút Zalo vẫn dùng bình thường.

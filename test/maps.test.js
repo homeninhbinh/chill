@@ -135,17 +135,15 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
   stop(app);
   app = await start({});
   base = `http://127.0.0.1:${app.server.address().port}`;
-  assert.match(await (await get('/')).text(), /<iframe src="\/ban-do"/, 'chưa có phòng vẫn hiện bản đồ điểm du lịch');
+  const home = await get('/');
+  assert.match(home.headers.get('content-security-policy'), /worker-src 'self'/);
+  assert.doesNotMatch(home.headers.get('content-security-policy'), /google|unsafe|https:/);
+  assert.match(await home.text(), /id="ban-do"/, 'chưa có phòng vẫn có bản đồ chuyến đi');
   assert.match(await (await get('/ban-do')).text(), /data-bay="tam-coc"/);
 
   const id = app.store.createRoom(HIDDEN);
   const { url } = app.store.publicRoom(id);
-  assert.match(await (await get(url)).text(), new RegExp(`<iframe src="/ban-do\\?phong=${id}&amp;gon=1"`));
-
-  const only = await (await get(`/ban-do?phong=${id}&gon=1`)).text();
-  assert.doesNotMatch(only, SECRETS);
-  assert.doesNotMatch(only, /bd-bang/, 'bản đồ trong trang phòng không lặp lại bảng thông tin');
-  assert.match(await (await get('/ban-do?gan=tam-coc')).text(), /"near":"tam-coc"/);
+  assert.match(await (await get(url)).text(), /id="ban-do"/);
 
   const response = await get(`/ban-do?phong=${id}`);
   const policy = response.headers.get('content-security-policy');
@@ -161,7 +159,7 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
   assert.equal((await get(`/ban-do/${id}`)).status, 404);
   assert.equal((await get('/api/mo/ban-do', { method: 'POST' })).status, 503);
   assert.equal((await get('/api/mo/ban-do-3d', { method: 'POST' })).status, 503);
-  assert.equal((await get(`/api/duong-di?phong=${id}&diem=tam-coc`)).status, 503);
+  assert.equal((await get(`/api/duong-di?phong=${id}`)).status, 200);
   assert.equal(calls.length, 0);
 });
 

@@ -34,47 +34,76 @@ if (gallery && viewer?.showModal) {
   viewer.addEventListener('close', () => links[current].focus());
 }
 
-const form = document.querySelector('[data-lich]');
-if (form) {
-  const result = document.querySelector('[data-ket-qua]');
-  const boxes = [...form.querySelectorAll('input')];
-  const limit = Number(form.dataset.toiDa);
-  const updateLimit = () => {
-    const full = boxes.filter((box) => box.checked).length >= limit;
-    for (const box of boxes) box.disabled = full && !box.checked;
-  };
-  form.addEventListener('change', updateLimit);
-  updateLimit();
+// Hỏi phòng: khách điền ngày và số khách, web ghép vào tin nhắn soạn sẵn, bấm nút là chép tin rồi mở Zalo.
+const zalo = import(`/zalo.js${new URL(document.currentScript.src).search}`);
+const askForm = () => document.querySelector('[data-hoi]');
+const DAY = 24 * 60 * 60 * 1000;
+const shortDate = (value) => { const [, month, day] = value.split('-'); return `${Number(day)}/${Number(month)}`; };
+let base = askForm()?.querySelector('[data-tin]').value ?? '';
+let edited = false;
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const query = new URLSearchParams(new FormData(form));
-    try {
-      const response = await fetch(`${form.dataset.lich}?${query}`);
-      if (!response.ok) throw new Error(String(response.status));
-      result.innerHTML = await response.text(); // HTML do chính máy chủ này tạo và đã thoát ký tự.
-      history.replaceState(null, '', `?${query}#lich-trinh`);
-      if (result.getBoundingClientRect().top > innerHeight * 0.7) result.scrollIntoView({ block: 'start' });
-    } catch {
-      form.submit();
-    }
-  });
-
-  result.addEventListener('click', async (event) => {
-    if (!event.target.closest('[data-chep]')) return;
-    const message = result.querySelector('textarea');
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(message.value);
-      copied = true;
-    } catch {
-      message.select();
-      copied = document.execCommand('copy');
-    }
-    result.querySelector('[data-chep-xong]').textContent = copied
-      ? 'Đã sao chép.' : 'Chưa sao chép được. Hãy giữ vào tin nhắn để chép.';
-  });
+function compose() {
+  const ask = askForm();
+  if (!ask) return;
+  const { den, ve, khach } = ask.elements;
+  if (den.value) {
+    const next = new Date(new Date(den.value).getTime() + DAY).toISOString().slice(0, 10);
+    ve.min = next;
+    if (ve.value && ve.value < next) ve.value = next;
+  }
+  const nights = den.value && ve.value ? Math.round((new Date(ve.value) - new Date(den.value)) / DAY) : 0;
+  const facts = [
+    den.value && `Ngày đến ${shortDate(den.value)}`,
+    ve.value && `${den.value ? 'về' : 'Ngày về'} ${shortDate(ve.value)}`,
+    khach.value && `${khach.value} khách`,
+  ].filter(Boolean).join(', ');
+  const price = Number(ask.dataset.gia);
+  ask.querySelector('[data-tam-tinh]').textContent = nights && price
+    ? `Tạm tính ${nights} đêm: ${(nights * price).toLocaleString('vi-VN')}đ` : '';
+  // Khách đã tự sửa tin thì giữ nguyên chữ của khách.
+  if (edited) return;
+  const [first, ...rest] = base.split('\n');
+  ask.querySelector('[data-tin]').value = [first, facts && `${facts.charAt(0).toUpperCase()}${facts.slice(1)}.`, ...rest].filter(Boolean).join('\n');
 }
+
+function prepare(saved) {
+  const ask = askForm();
+  if (!ask) return;
+  const now = new Date();
+  ask.elements.den.min = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  for (const [name, value] of Object.entries(saved ?? {})) ask.elements[name].value = value;
+  compose();
+}
+
+let saved = {};
+document.addEventListener('input', (event) => {
+  const ask = event.target.closest('[data-hoi]');
+  if (!ask) return;
+  if (event.target.matches('[data-tin]')) edited = true;
+  else {
+    const { den, ve, khach } = ask.elements;
+    compose();
+    saved = { den: den.value, ve: ve.value, khach: khach.value };
+  }
+});
+document.addEventListener('submit', (event) => { if (event.target.matches('[data-hoi]')) event.preventDefault(); });
+document.addEventListener('click', async (event) => {
+  if (!event.target.closest('[data-gui]')) return;
+  const ask = askForm();
+  const { copy } = await zalo;
+  const done = await copy(ask.querySelector('[data-tin]').value);
+  ask.querySelector('[data-gui-xong]').textContent = done
+    ? (matchMedia('(pointer: coarse)').matches
+      ? 'Đã chép tin. Vào ô chat Zalo, giữ ngón tay rồi chọn Dán.' : 'Đã chép tin. Vào ô chat Zalo rồi dán vào.') : 'Chưa chép được. Hãy giữ vào tin nhắn ở trên để chép.';
+});
+// chuyen-di.js báo khi khách đổi chuyến: khung hỏi phòng có thể vừa được thay mới.
+document.addEventListener('chuyen-doi', ({ detail }) => {
+  const ask = askForm();
+  edited = false;
+  base = detail.message ?? ask?.querySelector('[data-tin]').value ?? '';
+  prepare(saved);
+});
+prepare();
 
 for (const frame of document.querySelectorAll('[data-khung]')) {
   const link = frame.querySelector('[data-mo]');

@@ -5,13 +5,15 @@ import { stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
+import { DEFAULT_TRIP, MAX_DAYS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
+import { createRoads } from './lib/duong-di.js';
 import { PlaceError } from './lib/geo.js';
 import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
 import { ImageError } from './lib/images.js';
 import { InputError, openStore } from './lib/store.js';
 import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
-import { guidePage, guidePages, sightPage, sightPath, tripPage } from './lib/trang.js';
-import { adminPage, homePage, messagePage, overviewMapPage, planFragment, roomMapPage, roomPage } from './lib/views.js';
+import { guidePage, guidePages, sightPage, tripPage } from './lib/trang.js';
+import { adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSummary } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
 const MAX_IMAGE = 15 * 1024 * 1024;
@@ -39,6 +41,8 @@ const SECURITY = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
+
+const PLANNER_CSP = SECURITY['Content-Security-Policy'].replace("img-src 'self' blob:", "img-src 'self' blob: data:").concat("; worker-src 'self'");
 
 // Bản đồ miễn phí chỉ dùng tệp trên chính máy chủ này.
 const FREE_MAP_CSP = [
@@ -97,12 +101,16 @@ function loadStatic() {
 }
 
 export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy = false, google = {}, fetchImpl = fetch }) {
-  const store = openStore(dataDir);
+  // Điều khoản Google không cho trộn dữ liệu của họ với bản đồ khác, nên có khoá Google thì không dùng lưới đường này.
+  const roads = google.browserKey ? null : createRoads();
+  const ride = rideWith(roads);
+  const store = openStore(dataDir, roads);
   const auth = createAuth(adminPassword, { secure: publicUrl.startsWith('https://') });
   const { files, version } = loadStatic();
   const loginLimit = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
 
   const mapLimit = createLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
+  const tripLimit = createLimiter({ max: 200, windowMs: 10 * 60 * 1000 });
   const routeLimit = createLimiter({ max: 10, windowMs: 10 * 60 * 1000 });
   const maps = {
     // Điều khoản Google không cho đặt bản đồ của họ cạnh bản đồ khác, nên có khoá thì chỉ dùng Google.
@@ -112,7 +120,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   };
   const take = (kind) => store.takeQuota(kind, DAILY_LIMITS[kind], googleDay());
 
-  const page = () => ({ settings: store.settings(), publicUrl, version, maps });
+  const page = () => ({ settings: store.settings(), publicUrl, version, maps, ride });
   const clientIp = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim())
     || req.socket.remoteAddress;
 
@@ -159,17 +167,53 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     createReadStream(path).on('error', () => res.destroy()).pipe(res);
   }
 
-  function showRoom(req, res, url, [, id, slug, plan]) {
+  // Chuyến đi khách đang xếp. Chỉ nhận mã điểm, số ngày và mã phòng, không nhận toạ độ.
+  function readTrip(query, { rooms, sights }) {
+    const asked = new Set([...query.getAll('diem'), ...query.getAll('gan')]);
+    let chosen = sights.filter((sight) => asked.has(sight.id));
+    if (!chosen.length && !query.has('ngay')) chosen = sights.filter((sight) => DEFAULT_TRIP.includes(sight.id));
+    const days = Math.min(MAX_DAYS, Math.max(1, Number.parseInt(query.get('ngay'), 10) || 1));
+    if (!chosen.length) return { chosen, days, plan: null, ranked: rooms.map((room) => ({ room, plan: null })), lines: [] };
+    const ranked = rankRooms({ rooms, sights: chosen, days, ride });
+    const pick = ranked.find((item) => item.room.id === query.get('phong')) ?? ranked[0];
+    const home = pick?.room.place;
+    const plan = pick?.plan ?? planTrip({ sights: chosen, days, ride });
+    return { chosen, days, plan, ranked, room: pick?.room, lines: tripPaths({ home, plan, roads }) };
+  }
+
+  // Trang gọi khi khách đổi lựa chọn. Có `trang=phong` thì chỉ xếp cho đúng phòng đó.
+  function sendTrip(req, res, url) {
+    if (!tripLimit(clientIp(req))) throw new HttpError(429, 'Bạn đổi chuyến quá nhiều lần. Hãy đợi vài phút.');
+    const query = url.searchParams;
+    const only = query.get('trang') === 'phong';
+    const rooms = only ? [store.publicRoom(query.get('phong'))] : store.publicRooms();
+    if (!rooms.every(Boolean)) throw new HttpError(404, 'Không tìm thấy phòng này.');
+    if (!query.has('ngay')) query.set('ngay', '1');
+    const trip = readTrip(query, { rooms, sights: store.sights() });
+    const view = { ...page(), trip };
+    return sendJson(req, res, 200, {
+      map: tripForMap(trip),
+      days: tripDays(view).toString(),
+      summary: tripSummary(trip),
+      ...(only ? { message: tripMessage({ ...view, room: rooms[0] }) } : { rooms: tripRooms(view).toString() }),
+    });
+  }
+
+  function showRoom(req, res, url, [, id, slug]) {
     const room = store.publicRoom(id);
     if (!room) return notFound(req, res);
     if (`/phong/${id}/${slug}` !== room.url) {
-      res.writeHead(301, { Location: `${room.url}${plan ?? ''}${url.search}`, 'Cache-Control': 'no-cache' });
+      res.writeHead(301, { Location: `${room.url}${url.search}`, 'Cache-Control': 'no-cache' });
       return res.end();
     }
-    if (plan) res.setHeader('X-Robots-Tag', 'noindex');
-    const wanted = new Set(url.searchParams.getAll('diem'));
-    const view = { ...page(), room, chosen: room.sights.filter((sight) => wanted.has(sight.id)) };
-    return sendHtml(req, res, 200, plan ? planFragment(view).toString() : roomPage(view));
+    const trip = readTrip(url.searchParams, { rooms: [room], sights: store.sights() });
+    return sendPlanner(req, res, roomPage({ ...page(), room, trip, asked: url.searchParams.has('diem') }));
+  }
+
+  // Trang có bản đồ miễn phí nằm thẳng trong trang, nên cần thêm quyền cho luồng vẽ của bản đồ.
+  function sendPlanner(req, res, body) {
+    if (maps.free) res.setHeader('Content-Security-Policy', PLANNER_CSP);
+    return sendHtml(req, res, 200, body);
   }
 
   function sendMap(req, res, render) {
@@ -191,6 +235,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
 
   // Chỉ nhận mã phòng và mã điểm du lịch. Điểm đi lấy từ vị trí công khai của phòng.
   async function sendRoute(req, res, url) {
+    if (roads) return sendRoads(req, res, url);
     if ([...url.searchParams.keys()].sort().join() !== 'diem,phong') throw new HttpError(400, 'Chỉ nhận mã phòng và mã điểm du lịch.');
     const room = store.publicRoom(url.searchParams.get('phong'));
     const sight = room?.sights.find((item) => item.id === url.searchParams.get('diem'));
@@ -203,6 +248,15 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (!route) throw new HttpError(404, 'Google không tìm thấy đường tới điểm này.');
     if (route.full) throw new HttpError(429, 'Hôm nay đã hết lượt chỉ đường.');
     return sendJson(req, res, 200, { ...route, approximate: !room.place.exact });
+  }
+
+  // Bản đồ miễn phí: đường từ phòng tới mọi điểm du lịch, lấy từ lưới đường trên máy chủ này.
+  function sendRoads(req, res, url) {
+    if ([...url.searchParams.keys()].join() !== 'phong') throw new HttpError(400, 'Chỉ nhận mã phòng.');
+    const room = store.publicRoom(url.searchParams.get('phong'));
+    if (!room) throw new HttpError(404, 'Không tìm thấy phòng này.');
+    if (!tripLimit(clientIp(req))) throw new HttpError(429, 'Bạn xem đường quá nhiều lần. Hãy đợi vài phút.');
+    return sendJson(req, res, 200, Object.fromEntries(room.sights.map((sight) => [sight.id, roads.path(room.place, sight)])));
   }
 
   function adminState() {
@@ -254,17 +308,17 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (req.method === 'POST' && path.startsWith('/api/mo/')) return openMap(req, res, path.slice('/api/mo/'.length));
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Phương thức không được hỗ trợ.');
     if (path === '/') {
-      return sendHtml(req, res, 200, homePage({
-        ...page(), rooms: store.publicRooms(), sights: store.sights(), near: url.searchParams.get('gan'),
-      }));
+      const rooms = store.publicRooms();
+      const sights = store.sights();
+      return sendPlanner(req, res, homePage({ ...page(), rooms, sights, trip: readTrip(url.searchParams, { rooms, sights }) }));
     }
-    const room = /^\/phong\/([a-f0-9]{10})(?:\/([a-z0-9-]+)(\/lich-trinh)?)?$/.exec(path);
+    const room = /^\/phong\/([a-f0-9]{10})(?:\/([a-z0-9-]+))?$/.exec(path);
     if (room) return showRoom(req, res, url, room);
+    if (path === '/api/chuyen-di') return sendTrip(req, res, url);
     if (path === '/api/duong-di') return sendRoute(req, res, url);
     if (path === '/ban-do') {
       return sendMap(req, res, (view) => overviewMapPage({
         ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'),
-        near: url.searchParams.get('gan'), only: maps.free && url.searchParams.has('gon'),
       }));
     }
     const roomMap = /^\/ban-do\/([a-f0-9]{10})$/.exec(path);
@@ -280,7 +334,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path === '/lich-trinh') return sendHtml(req, res, 200, tripPage({ ...page(), sights: store.sights() }));
     if (path.startsWith('/di-choi/')) {
       const sights = store.sights();
-      const sight = sights.find((item) => path === sightPath(item));
+      const sight = sights.find((item) => path === `/di-choi/${item.id}`);
       if (sight) return sendHtml(req, res, 200, sightPage({ ...page(), sight, sights, rooms: store.publicRooms() }));
     }
     if (path === '/robots.txt') return send(req, res, 200, robotsTxt(publicUrl), { 'Content-Type': 'text/plain; charset=utf-8' });

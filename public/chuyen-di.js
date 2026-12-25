@@ -1,0 +1,265 @@
+// Trang chủ và trang phòng: khách đổi điểm chơi hoặc số ngày thì lịch, đường đi trên bản đồ,
+// phòng gợi ý và tin nhắn đổi theo. Không có tệp này thì biểu mẫu vẫn gửi lên máy chủ bình thường.
+
+const VERSION = new URL(import.meta.url).search;
+const { pin } = await import(`/ghim.js${VERSION}`);
+const {
+  boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, settled, small, stackLevels, tidy,
+} = await import(`/nen-ban-do.js${VERSION}`);
+
+const data = JSON.parse(document.getElementById('du-lieu').textContent);
+const section = document.querySelector('[data-chuyen]');
+const form = section.querySelector('[data-chon]');
+const box = document.getElementById('ban-do');
+const status = document.getElementById('bd-bao');
+const flyButton = section.querySelector('[data-bay-thu]');
+const frame = box.parentElement;
+const caption = section.querySelector('[data-dang-bay]');
+const only = section.dataset.phong;
+const COLORS = ['#f2b705', '#ff8a5c', '#8fd8ff'];
+
+let trip = data.trip;
+let map = null;
+let picked = null;
+let turn = 0;
+const sightPins = new Map();
+const roomPins = new Map();
+const arrange = () => tidy(frame, [...roomPins.values(), ...sightPins.values()]);
+const dayLines = (share = 1) => collection(trip.days.map(({ line }, i) =>
+  feature('LineString', line.slice(0, Math.max(2, Math.ceil(line.length * share))), { mau: COLORS[i] }))
+  .filter(({ geometry }) => geometry.coordinates.length > 1));
+
+function drawTrip({ instant = false } = {}) {
+  const stops = new Map(trip.days.flatMap((day, i) => day.stops.map((stop, order) => [stop.id, { ...stop, day: i, order }])));
+  for (const [id, item] of sightPins) {
+    const stop = stops.get(id);
+    item.setDistance(stop ? `${trip.days.length > 1 ? `Ngày ${stop.day + 1}, ` : ''}${stop.at}` : null);
+    item.node.classList.toggle('ghim-mo', !stop);
+    for (let day = 0; day < COLORS.length; day++) item.node.classList.toggle(`ghim-ngay-${day + 1}`, stop?.day === day);
+    item.rank = stop ? 12 - stop.day * 3 - stop.order : 1;
+    item.marker.getElement().style.zIndex = item.rank;
+  }
+  for (const [id, item] of roomPins) {
+    const chosen = id === (trip.room ?? only);
+    item.node.classList.toggle('ghim-an', !chosen);
+    item.rank = chosen ? 20 : 0;
+    item.marker.getElement().style.zIndex = item.rank;
+  }
+  const lines = trip.days.flatMap(({ line }) => line);
+  const chosen = data.sights.filter((sight) => stops.has(sight.id)).map(lngLat);
+  const points = [...lines, ...chosen];
+  look(map, boundsOf(points.length ? points : data.sights.map(lngLat)), { instant });
+  flyButton.hidden = lines.length < 2;
+
+  const source = map.getSource('chuyen');
+  const mine = ++turn;
+  if (instant || reducedMotion) return source.setData(dayLines());
+  // Đường đi hiện dần từ phòng ra, để khách thấy chuyến bắt đầu ở đâu.
+  const begin = performance.now();
+  const step = (now) => {
+    if (mine !== turn) return;
+    const share = Math.min(1, (now - begin) / 1400);
+    source.setData(dayLines(share));
+    if (share < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// Bay dọc chuyến đi, nhìn về phía trước, qua từng điểm theo đúng thứ tự.
+const meters = ([lng, lat], [lng2, lat2]) => Math.hypot((lng2 - lng) * 104400, (lat2 - lat) * 110720);
+let flight = null;
+let rider = null;
+let back = 0;
+
+function stopFlight({ rest = true } = {}) {
+  if (!flight) return;
+  cancelAnimationFrame(flight.frame);
+  flight = null;
+  flyButton.textContent = 'Bay thử chuyến đi';
+  caption.hidden = true;
+  box.classList.remove('bd-dang-bay');
+  rider.remove();
+  frame.classList.remove('bay-kin');
+  document.documentElement.classList.remove('khoa-cuon');
+  scrollTo({ top: back, behavior: 'instant' });
+  map.resize();
+  if (rest) drawTrip({ instant: true });
+}
+
+function fly() {
+  const path = [];
+  trip.days.forEach(({ line, stops }, day) => {
+    const marks = stops.map((stop) => {
+      const spot = lngLat(data.sights.find((sight) => sight.id === stop.id));
+      return { ...stop, index: line.reduce((best, point, i) => (meters(point, spot) < meters(line[best], spot) ? i : best), 0) };
+    });
+    line.forEach((point, i) => {
+      const stop = marks.find(({ index }) => index === i);
+      const before = path.at(-1);
+      path.push({ point, day, stop, at: before ? before.at + meters(before.point, point) : 0 });
+    });
+  });
+  const total = path.at(-1).at;
+  const duration = Math.min(75, Math.max(20, total / 700)) * 1000;
+  let last = 0;
+  const where = (distance) => {
+    const goal = Math.min(total, Math.max(0, distance));
+    while (last > 0 && path[last].at > goal) last--;
+    while (last < path.length - 2 && path[last + 1].at < goal) last++;
+    const from = path[last];
+    const to = path[last + 1];
+    const share = to.at > from.at ? (goal - from.at) / (to.at - from.at) : 0;
+    return { ...from, point: from.point.map((value, axis) => value + (to.point[axis] - value) * share) };
+  };
+  const heading = (distance) => {
+    const from = where(distance).point;
+    const to = where(distance + 900).point;
+    if (meters(from, to) < 30) return null;
+    return Math.atan2((to[0] - from[0]) * 104400, (to[1] - from[1]) * 110720) * 180 / Math.PI;
+  };
+  let bearing = heading(0) ?? 0;
+  const seen = new Set();
+  let begin = null;
+  let before = null;
+  let tidied = 0;
+  let day = -1;
+  flyButton.textContent = 'Dừng bay';
+  caption.hidden = false;
+  caption.textContent = '';
+  box.classList.add('bd-dang-bay');
+  // Phóng bản đồ ra kín màn hình trong lúc bay, xong thì trả khách về đúng chỗ đang xem.
+  back = scrollY;
+  frame.classList.add('bay-kin');
+  document.documentElement.classList.add('khoa-cuon');
+  map.resize();
+  turn++;
+  map.getSource('chuyen').setData(dayLines());
+  map.stop();
+  rider.setLngLat(path[0].point).addTo(map);
+  const step = (now) => {
+    begin ??= now;
+    const passedTime = now - (before ?? now);
+    before = now;
+    const done = (now - begin) / duration;
+    if (done >= 1) return stopFlight();
+    const distance = done * total;
+    const spot = where(distance);
+    const target = heading(distance);
+    if (target !== null) bearing += (((target - bearing) % 360 + 540) % 360 - 180) * (1 - Math.exp(-passedTime / 700));
+    map.jumpTo({ center: spot.point, zoom: 13.9, pitch: 64, bearing });
+    rider.setLngLat(spot.point);
+    if (spot.day !== day) {
+      day = spot.day;
+      rider.getElement().style.setProperty('--mau', COLORS[day]);
+    }
+    if (now - tidied > 500) {
+      tidied = now;
+      arrange();
+    }
+    const passed = path.findLast((item) => item.stop && item.at <= distance);
+    if (passed && !seen.has(passed)) {
+      seen.add(passed);
+      const name = data.sights.find((sight) => sight.id === passed.stop.id).name;
+      caption.textContent = `${trip.days.length > 1 ? `Ngày ${passed.day + 1}, ` : ''}${passed.stop.at} ${name}`;
+    }
+    flight.frame = requestAnimationFrame(step);
+  };
+  flight = { frame: requestAnimationFrame(step) };
+}
+
+flyButton.addEventListener('click', () => (flight ? stopFlight() : fly()));
+addEventListener('keydown', (event) => { if (event.key === 'Escape') stopFlight(); });
+
+// Đổi lựa chọn: hỏi máy chủ, rồi thay các phần liên quan trong trang.
+let request = null;
+async function update() {
+  request?.abort();
+  request = new AbortController();
+  const query = new URLSearchParams(new FormData(form));
+  const address = query.toString();
+  if (only) {
+    query.set('trang', 'phong');
+    query.set('phong', only);
+  } else if (picked) query.set('phong', picked);
+  section.classList.add('dang-xep');
+  try {
+    const response = await fetch(`/api/chuyen-di?${query}`, { signal: request.signal });
+    if (!response.ok) throw new Error(String(response.status));
+    const next = await response.json();
+    // HTML do chính máy chủ này tạo và đã thoát ký tự.
+    section.querySelector('[data-lich]').innerHTML = next.days;
+    const rooms = document.querySelector('[data-o-dau]');
+    if (rooms) rooms.innerHTML = next.rooms;
+    for (const summary of document.querySelectorAll('[data-tom-tat]')) summary.textContent = next.summary;
+    document.dispatchEvent(new CustomEvent('chuyen-doi', { detail: { message: next.message } }));
+    history.replaceState(null, '', `?${address}`);
+    trip = next.map;
+    if (map) {
+      stopFlight({ rest: false });
+      drawTrip();
+    }
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    form.submit();
+  } finally {
+    section.classList.remove('dang-xep');
+  }
+}
+
+form.classList.add('tu-xep');
+form.addEventListener('change', update);
+form.addEventListener('submit', (event) => { event.preventDefault(); update(); });
+
+async function open() {
+  const opened = await openMap({
+    box, bounds: boundsOf(data.sights.map(lngLat)), cooperative: true, rooms: data.rooms, sights: data.sights,
+    sources: { chuyen: { type: 'geojson', data: collection([]) } },
+    lines: [
+      { id: 'chuyen-vien', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0f2f2c', 'line-width': 8, 'line-opacity': 0.75 } },
+      { id: 'chuyen', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'mau'], 'line-width': 4.5 } },
+    ],
+  });
+  map = opened.map;
+  const { Marker } = opened.library;
+  const dot = document.createElement('div');
+  dot.className = 'xe-chay';
+  rider = new Marker({ element: dot, opacityWhenCovered: '1' });
+  for (const sight of data.sights) {
+    const item = pin(sight);
+    // Bấm điểm trên bản đồ là thêm hoặc bớt điểm đó khỏi chuyến.
+    item.node.addEventListener('click', () => {
+      if (flight) return;
+      form.querySelector(`[value="${sight.id}"]`).click();
+    });
+    item.marker = new Marker({ element: item.node, anchor: 'bottom', opacityWhenCovered: '1' }).setLngLat(lngLat(sight)).addTo(map);
+    sightPins.set(sight.id, item);
+  }
+  const levels = stackLevels(data.rooms);
+  for (const [i, room] of data.rooms.entries()) {
+    const item = pin({ name: room.name, photo: room.photo, icon: data.roomIcon, label: room.price, className: 'ghim-phong' });
+    item.node.addEventListener('click', () => {
+      if (only || flight || room.id === trip.room) return;
+      picked = room.id;
+      update();
+    });
+    item.marker = new Marker({ element: item.node, anchor: room.place.exact ? 'bottom' : 'center', offset: [0, -levels[i] * (small ? 60 : 70)], opacityWhenCovered: '1' })
+      .setLngLat(lngLat(room.place)).addTo(map);
+    roomPins.set(room.id, item);
+  }
+  map.on('moveend', () => { if (!flight) arrange(); });
+  drawTrip({ instant: true });
+  await settled(map);
+  arrange();
+  status.textContent = '';
+}
+
+// Bản đồ nặng hơn 1 MB, nên chỉ tải khi khung bản đồ sắp vào màn hình.
+new IntersectionObserver((entries, observer) => {
+  if (!entries.some((entry) => entry.isIntersecting)) return;
+  observer.disconnect();
+  open().catch((error) => {
+    console.error(error);
+    flyButton.hidden = true;
+    status.textContent = 'Chưa mở được bản đồ lúc này. Lịch và phòng gợi ý vẫn dùng được.';
+  });
+}, { rootMargin: '300px' }).observe(box);

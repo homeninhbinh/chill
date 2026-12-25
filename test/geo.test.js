@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HIDDEN_RADIUS_M, SIGHTS, distanceKm, parsePlace, planDay, publicPlace } from '../lib/geo.js';
+import { HIDDEN_RADIUS_M, SIGHTS, distanceKm, parsePlace, publicPlace } from '../lib/geo.js';
 
 test('vị trí thật luôn nằm trong vòng tròn của phòng giấu vị trí', () => {
   for (let lat = 20.15; lat < 20.4; lat += 0.00071) {
@@ -25,12 +25,4 @@ test('đọc toạ độ và đường dẫn Google Maps', () => {
   assert.throws(() => parsePlace('105.9342, 20.2298'), /ngoài khu vực/);
   assert.throws(() => parsePlace('https://maps.app.goo.gl/abc'), /rút gọn/);
   assert.throws(() => parsePlace('Tam Cốc'), /Không đọc được/);
-});
-
-test('lịch trình đi qua mỗi điểm đúng một lần theo vòng ngắn nhất', () => {
-  const pick = (...ids) => ids.map((id) => SIGHTS.find((sight) => sight.id === id));
-  const plan = planDay({ lat: 20.215, lng: 105.93 }, pick('bai-dinh', 'tam-coc', 'hoa-lu'));
-  const order = plan.steps.filter((step) => step.type === 'sight').map((step) => step.sight.id);
-  assert.deepEqual(order, ['tam-coc', 'hoa-lu', 'bai-dinh']);
-  assert.equal(plan.steps.filter((step) => step.type === 'lunch').length, 1);
 });

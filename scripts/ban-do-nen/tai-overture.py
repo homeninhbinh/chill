@@ -18,7 +18,7 @@ BUCKET = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/'
 RELEASE = '2026-12-16.0'
 WEST, SOUTH, EAST, NORTH = 105.72, 20.06, 106.12, 20.44
 TABLES = [
-    ('transportation', 'segment', ['subtype', 'class', 'names']),
+    ('transportation', 'segment', ['subtype', 'class', 'names', 'connectors', 'access_restrictions']),
     ('base', 'water', ['subtype', 'class', 'names']),
     ('divisions', 'division', ['subtype', 'names']),
 ]

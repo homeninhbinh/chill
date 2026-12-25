@@ -77,7 +77,6 @@ test('phòng mẫu, phòng nháp và trang lỗi không vào kết quả tìm ki
   assert.match(await text('/di-choi/khong-co'), /name="robots" content="noindex"/);
   assert.equal((await fetch(`${base}/di-choi/khong-co`)).status, 404);
   assert.ok(!JSON.stringify(graph(await text('/'))).includes('Phòng Thử'));
-  assert.equal((await fetch(`${base}${urls.hidden}/lich-trinh?diem=tam-coc&diem=trang-an`)).headers.get('x-robots-tag'), 'noindex');
 });
 
 test('robots.txt cho đọc trang khách và chặn trang quản trị', async () => {

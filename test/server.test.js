@@ -51,7 +51,8 @@ const roomUrl = (id) => app.store.publicRoom(id).url;
 test('phòng giấu vị trí không lộ toạ độ, địa chỉ hay ghi chú ở bất kỳ trang nào', async () => {
   const url = roomUrl(ids.hidden);
   const paths = ['/', '/?gan=tam-coc', url, `${url}?diem=tam-coc&diem=trang-an`,
-    `${url}/lich-trinh?diem=tam-coc&diem=trang-an`, `/phong/${ids.hidden}`, `/phong/${ids.hidden}/khong-dung`];
+    `/?diem=tam-coc&diem=hoa-lu&ngay=2`, `/ban-do?phong=${ids.hidden}`,
+    `/api/chuyen-di?diem=tam-coc&ngay=1`, `/api/chuyen-di?diem=tam-coc&trang=phong&phong=${ids.hidden}`, `/api/duong-di?phong=${ids.hidden}`, `/phong/${ids.hidden}`, `/phong/${ids.hidden}/khong-dung`];
   for (const path of paths) {
     const response = await get(path);
     const seen = JSON.stringify([...response.headers]) + await response.text();
@@ -123,13 +124,39 @@ test('tải, đổi bìa và xoá ảnh', async () => {
   assert.deepEqual(readdirSync(photoDir), []);
 });
 
-test('lịch trình bỏ qua mã điểm sai và nhắc khi chọn quá ít hoặc quá nhiều', async () => {
-  const url = `${roomUrl(ids.hidden)}/lich-trinh`;
-  assert.match(await (await get(`${url}?diem=tam-coc&diem=sai`)).text(), /Hãy chọn từ 2 đến 4/);
-  assert.match(await (await get(`${url}?diem=tam-coc&diem=trang-an&diem=hoa-lu&diem=hang-mua&diem=bai-dinh`)).text(), /Hãy chọn từ 2 đến 4/);
-  const plan = await (await get(`${url}?diem=tam-coc&diem=trang-an`)).text();
-  assert.match(plan, /Về tới phòng/);
-  assert.match(plan, /https:\/\/vi-du\.vn\/phong\//);
+test('trang chủ xếp chuyến theo điểm khách chọn, bỏ qua mã sai', async () => {
+  const page = await (await get('/?diem=hoa-lu&diem=khong-co&diem=bai-dinh&ngay=2')).text();
+  assert.match(page, /<h1>Bạn muốn chơi gì ở Ninh Bình\?<\/h1>/);
+  assert.match(page, /value="hoa-lu" checked/);
+  assert.doesNotMatch(page, /value="tam-coc" checked/);
+  assert.match(page, /Ngày 2/);
+  assert.match(page, /2 điểm, 2 ngày/);
+  assert.match(await (await get('/?gan=bich-dong')).text(), /value="bich-dong" checked/);
+  assert.match(await (await get('/')).text(), /value="trang-an" checked/, 'khách mới thấy ngay một chuyến gợi ý');
+  const none = await (await get('/?ngay=1')).text();
+  assert.match(none, /chọn ít nhất một chỗ/);
+  assert.ok(none.includes(roomUrl(ids.shown)), 'chưa chọn điểm vẫn thấy phòng');
+  assert.match(none, /data-hoi/, 'chưa chọn điểm vẫn hỏi được qua Zalo');
+  assert.match(await (await get('/?diem=tam-coc&ngay=3')).text(), /Ninh Bình 3 ngày[^]*Bạn còn 2 ngày|Bạn còn 2 ngày[^]*Ninh Bình 3 ngày/);
+});
+
+test('tin nhắn Zalo có lịch và tên phòng, trang phòng chỉ thêm lịch khi khách đã chọn', async () => {
+  const trip = await (await get(`/api/chuyen-di?diem=tam-coc&diem=trang-an&ngay=2&trang=phong&phong=${ids.shown}`)).json();
+  assert.match(trip.message, /đi chơi Ninh Bình 2 ngày/);
+  assert.match(trip.message, /Ngày 1: .+\nNgày 2: /);
+  assert.ok(trip.message.includes(`https://vi-du.vn${roomUrl(ids.shown)}`));
+  assert.equal(trip.map.room, ids.shown);
+  assert.ok(trip.map.days[0].line.length > 5);
+  assert.match(await (await get(roomUrl(ids.shown))).text(), /mình sắp đi chơi Ninh Bình/);
+  assert.match(await (await get(`${roomUrl(ids.shown)}?diem=tam-coc&ngay=1`)).text(), /đi chơi Ninh Bình 1 ngày/);
+  assert.equal((await get('/api/chuyen-di?trang=phong&phong=0000000000')).status, 404);
+});
+
+test('đường đi chỉ nhận mã phòng, không nhận toạ độ', async () => {
+  const roads = await (await get(`/api/duong-di?phong=${ids.shown}`)).json();
+  assert.equal(Object.keys(roads).length, 7);
+  assert.ok(roads['tam-coc'].length > 5);
+  assert.equal((await get('/api/duong-di?lat=20.2&lng=105.9')).status, 400);
 });
 
 test('thiếu mọi biến trong .env thì web vẫn chạy, trang quản trị tự tắt', async () => {
