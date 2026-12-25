@@ -1,0 +1,5 @@
+# Tự xin và tự gia hạn chứng chỉ HTTPS cho tên miền trong .env.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

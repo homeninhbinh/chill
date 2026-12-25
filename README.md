@@ -9,23 +9,30 @@ Web chạy bằng Node.js thuần, không dùng thư viện npm. Dữ liệu n�
 Cần Node.js 22.13 trở lên.
 
 ```bash
-cp .env.example .env          # rồi tự điền ADMIN_PASSWORD
+cp .env.example .env          # tự điền ADMIN_PASSWORD, để trống PUBLIC_URL, đặt TRUST_PROXY=0
 npm run mau                   # thêm 3 phòng mẫu, bỏ qua nếu không cần
 node --env-file=.env server.js
 ```
 
 Mở `http://localhost:3000` để xem web và `http://localhost:3000/quan-tri` để quản trị.
 
-## Chạy bằng Docker
+## Đưa lên VPS với tên miền nb.ap.vn
+
+1. Ở trang quản lý tên miền, thêm bản ghi DNS: loại `A`, tên trỏ tới `nb.ap.vn` (nhiều trang ghi là `@`), giá trị là IP công khai của VPS.
+2. Trên VPS, kiểm tra cổng 80 và 443 còn trống: `sudo ss -ltnp | grep -E ':(80|443) '`. Không hiện gì là còn trống.
+3. Chép `.env.example` thành `.env`, tự điền `ADMIN_PASSWORD`.
+4. Chạy:
 
 ```bash
-docker compose up -d --build
+docker compose --profile https up -d --build
 docker compose exec web node scripts/seed-sample.js   # phòng mẫu, không bắt buộc
 ```
 
-Web chỉ mở cổng cho chính máy chủ (`127.0.0.1`). Đặt Nginx hoặc Caddy phía trước để có HTTPS, rồi điền `PUBLIC_URL` và `TRUST_PROXY=1`.
+Caddy tự xin và tự gia hạn chứng chỉ HTTPS khi DNS đã trỏ đúng. Tường lửa cần mở cổng 80 và 443.
 
-Trang quản trị cần HTTPS khi chạy thật, vì mật khẩu được gửi qua mạng.
+Nếu cổng 80 hoặc 443 đang có dịch vụ khác dùng thì đừng tắt dịch vụ đó. Chạy `docker compose up -d --build` không có `--profile https`, rồi cho Nginx hoặc Caddy sẵn có chuyển tên miền tới `127.0.0.1:3000`. Máy chủ trung gian phải gửi tiêu đề `X-Forwarded-For`.
+
+Luôn vào `/quan-tri` qua HTTPS, vì mật khẩu được gửi qua mạng.
 
 ## Việc cần làm sau khi cài
 
@@ -46,11 +53,11 @@ Thiếu khoá, hết lượt hoặc Google lỗi thì ảnh phòng, khoảng cá
 
 1. Vào [Google Cloud Console](https://console.cloud.google.com/), tạo dự án, gắn tài khoản thanh toán, rồi bật **Maps JavaScript API** và **Routes API**.
 2. Vào **Google Maps Platform → Keys & Credentials**, tạo hai khoá:
-   - `GOOGLE_MAPS_BROWSER_KEY`: giới hạn **Websites** là `https://tenmien.vn`, chỉ cho Maps JavaScript API.
+   - `GOOGLE_MAPS_BROWSER_KEY`: giới hạn **Websites** là `https://nb.ap.vn`, chỉ cho Maps JavaScript API.
    - `GOOGLE_ROUTES_SERVER_KEY`: giới hạn **IP addresses** là IP của VPS, chỉ cho Routes API.
 3. Vào **Map Styles → Create style → JSON**, tải tệp `google/kieu-ban-do.json` lên, bấm **Customize**, **Save**, đặt tên rồi **Save** lần nữa.
 4. Vào **Map Management → Create map ID**, chọn **JavaScript** và **Vector**. Ở mục **Map styles**, gắn kiểu vừa tạo. Chép mã vào `GOOGLE_MAP_ID`.
-5. Tự điền ba giá trị vào `.env`, rồi chạy lại `docker compose up -d`.
+5. Tự điền ba giá trị vào `.env`, rồi chạy lại `docker compose --profile https up -d`.
 
 Muốn thử trên máy mình, tạo một khoá trình duyệt riêng cho `http://localhost:3000`.
 
@@ -71,7 +78,7 @@ Web chỉ lưu số lượt đã dùng trong ngày. Quãng đường, thời gia
 ```bash
 docker compose exec web node scripts/backup.js
 docker compose cp web:/data/sao-luu ./sao-luu
-docker compose up -d --build
+docker compose --profile https up -d --build
 ```
 
 Không chạy `docker compose down -v`, vì `-v` xoá volume chứa toàn bộ dữ liệu.
@@ -98,6 +105,7 @@ Kho GitHub này công khai. Không đưa `.env` hoặc thư mục `data` lên kh
 | `lib/views.js`, `lib/html.js` | HTML |
 | `lib/google.js` | Hạn mức, CSP trang bản đồ, gọi Routes API |
 | `lib/auth.js` | Đăng nhập, giới hạn số lần thử |
+| `Caddyfile` | HTTPS cho tên miền |
 | `public/` | Giao diện khách và trang quản trị |
 | `public/ban-do.js` | Bản đồ 3D và bản đồ phòng |
 | `google/` | Kiểu bản đồ để tải lên Google Cloud |
