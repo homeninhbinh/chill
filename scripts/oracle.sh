@@ -22,6 +22,16 @@ nsg_id() { oci network nsg list -c "$C" --vcn-id "$VCN" --display-name "$1" --al
 vnic_nsgs() { oci network vnic get --vnic-id "$VNIC" | jq -c '.data."nsg-ids" // []'; }
 gan_nsg() { oci network vnic update --vnic-id "$VNIC" --nsg-ids "$1" --force > /dev/null; }
 
+# Oracle từ chối khi máy chủ còn đang nhận thay đổi trước đó, nên thử lại.
+sua_agent() {
+  local lan
+  for lan in $(seq 12); do
+    oci compute instance update --instance-id "$I" --agent-config "file://$D/agent-moi.json" --force > /dev/null 2> "$D/loi" && return
+    sleep 15
+  done
+  cat "$D/loi"; return 1
+}
+
 # them_nsg <tên> <nguồn> <cổng>...
 them_nsg() {
   local ten=$1 nguon=$2 id quy_tac; shift 2
@@ -40,7 +50,7 @@ mo)
   [ -f "$D/agent.json" ] || oci compute instance get --instance-id "$I" | jq '.data."agent-config"' > "$D/agent.json"
   echo "1/4 Bật Bastion trên máy chủ"
   jq '{pluginsConfig: ([."plugins-config"[]? | select(.name!="Bastion") | {name, desiredState: ."desired-state"}] + [{name:"Bastion", desiredState:"ENABLED"}])}' "$D/agent.json" > "$D/agent-moi.json"
-  oci compute instance update --instance-id "$I" --agent-config "file://$D/agent-moi.json" --force > /dev/null
+  sua_agent
   echo "2/4 Tạo Bastion"
   # Cloud Shell tới Bastion bằng địa chỉ trong mạng Oracle, nên cho cả địa chỉ đó lẫn địa chỉ công khai.
   IP=$({ curl -fsS https://checkip.amazonaws.com; grep -B1 '/32 host LOCAL' /proc/net/fib_trie | grep -oE '10(\.[0-9]+){3}'; } | sort -u | jq -Rnc '[inputs | . + "/32"]')
@@ -100,7 +110,7 @@ dong)
   fi
   if [ -f "$D/agent.json" ]; then
     jq '{pluginsConfig: ([."plugins-config"[]? | {name, desiredState: ."desired-state"}] | if any(.[]; .name=="Bastion") then . else . + [{name:"Bastion", desiredState:"DISABLED"}] end)}' "$D/agent.json" > "$D/agent-moi.json"
-    oci compute instance update --instance-id "$I" --agent-config "file://$D/agent-moi.json" --force > /dev/null
+    sua_agent
   fi
   rm -rf "$D"
   echo "Đã gỡ đường vào tạm." ;;
