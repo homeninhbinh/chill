@@ -300,9 +300,12 @@ async function open() {
   reliefButton(map, document.querySelector('[data-lop]'));
 
   look(map, START, { instant: true, padding: covered() });
-  const room = roomById(data.selected);
+  const room = selected.kind === 'tat-ca' && roomById(data.selected);
   if (room) {
     select({ kind: 'phong', item: room }, { focus: false, remember: false });
+  } else if (selected.kind !== 'tat-ca') {
+    // Khách đã chọn một chỗ trong lúc bản đồ còn đang tải.
+    select(selected, { focus: false, remember: false });
   } else drawSelection();
   status.textContent = '';
   await settled(map);
