@@ -29,7 +29,7 @@ Trang quản trị cần HTTPS khi chạy thật, vì mật khẩu được gử
 
 ## Việc cần làm sau khi cài
 
-1. Vào `/quan-tri`, mục **Cài đặt**: điền tên web và số Zalo. Chưa có số thì web không hiện nút Zalo.
+1. Vào `/quan-tri`, mục **Cài đặt**: kiểm tra tên web và số Zalo (mặc định 0929142004). Để trống số thì web không hiện nút Zalo.
 2. Mục **Điểm du lịch**: dán toạ độ đúng cho các điểm có nhãn vàng "Toạ độ gần đúng", rồi tải ảnh nếu có.
 3. Mục **Phòng**: xoá phòng mẫu và thêm phòng thật.
 
