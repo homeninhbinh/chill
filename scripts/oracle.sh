@@ -54,8 +54,8 @@ mo)
   fi
   echo "3/4 Cho riêng Bastion vào cổng 22"
   them_nsg chill-tam "$(oci bastion bastion get --bastion-id "$B" | jq -r '.data."private-endpoint-ip-address"')/32" 22
-  echo "4/4 Đợi máy chủ sẵn sàng, có thể mất vài phút"
-  for _ in $(seq 40); do
+  echo "4/4 Đợi máy chủ sẵn sàng, thường 10 phút, tối đa 30 phút"
+  for _ in $(seq 120); do
     s=$(oci instance-agent plugin list -c "$C" --instanceagent-id "$I" --name Bastion 2>/dev/null | jq -r '.data[0].status // empty')
     [ "$s" = RUNNING ] && break; sleep 15
   done
