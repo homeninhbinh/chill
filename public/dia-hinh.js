@@ -214,7 +214,10 @@ function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
     node.querySelector('[data-cho-gia]').textContent = stayPrice(item);
     node.querySelector('[data-cho-khu]').textContent = `${stayKind(item)} · ${homeName(item)}${item.radius ? ' · vị trí gần đúng' : ''}`;
     node.querySelector('details').open = false;
-    node.querySelector('[data-chi-duong]').href = `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}`;
+    // Chỗ chưa chắc vị trí thì không chỉ đường, để khách khỏi đi nhầm.
+    const way = node.querySelector('[data-chi-duong]');
+    way.hidden = item.radius > 0;
+    way.href = `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}`;
     showPhotos(item);
     const ask = node.querySelector('[data-tin]');
     if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${item.ten} (${homeName(item)}). Còn phòng trống không${item.gia && !item.nguonGia ? '' : ' và giá bao nhiêu'} ạ?`;

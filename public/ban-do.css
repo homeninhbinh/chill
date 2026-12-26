@@ -110,6 +110,7 @@
 .bd-khung .bd-nut { flex-wrap: nowrap; gap: .5rem; margin: .8rem -1.1rem 0; padding: 0 1.1rem .2rem; overflow-x: auto; scrollbar-width: none; }
 .bd-khung .bd-nut > * { flex: none; padding: .6rem .95rem; font-size: .9375rem; }
 .bd-phu { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; border: 1px solid #a9bbb6; border-radius: 999px; background: #fff; font-weight: 600; text-decoration: none; }
+.bd-phu[hidden] { display: none; }
 .bd-phu svg { width: 1.2rem; }
 .bd-khung .bd-phong { margin-top: .3rem; }
 .bd-khung .bd-phong img { flex: none; width: 4.4rem; height: 3.3rem; border-radius: 10px; }
