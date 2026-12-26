@@ -42,7 +42,8 @@
 .bd-khung { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .bd-khung .bd-ban-do { height: 100%; isolation: isolate; }
 .bd-khung svg:not(.ghim svg) { width: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.bd-khung .maplibregl-ctrl-bottom-right, .bd-khung .maplibregl-ctrl-bottom-left, .bd-khung .bd-lop { transform: translateY(calc(-1 * var(--bang))); transition: transform .28s cubic-bezier(.2, .8, .3, 1); }
+.bd-khung .maplibregl-ctrl-bottom-right, .bd-khung .maplibregl-ctrl-bottom-left, .bd-khung .leaflet-bottom, .bd-khung .bd-lop { transform: translateY(calc(-1 * var(--bang))); transition: transform .28s cubic-bezier(.2, .8, .3, 1); }
+.bd-khung .maplibregl-ctrl-bottom-right { z-index: 20; }
 .bd-khung .maplibregl-ctrl-bottom-right .maplibregl-ctrl-geolocate { width: 2.9rem; height: 2.9rem; }
 
 .bd-tren { position: absolute; inset: max(.6rem, env(safe-area-inset-top)) 0 auto; z-index: 5; pointer-events: none; }
@@ -131,7 +132,7 @@
 .bd-nhac { position: absolute; left: 50%; bottom: calc(var(--bang) + 1rem); z-index: 4; width: max-content; max-width: calc(100% - 9rem); padding: .55rem .9rem; transform: translateX(-50%); border-radius: 10px; background: var(--nuoc); color: #fff; font-size: .9375rem; }
 
 @media (max-width: 45.99rem) {
-  .bd-khung .maplibregl-ctrl-attrib { max-width: calc(100vw - 6.5rem); }
+  .bd-khung .maplibregl-ctrl-attrib { box-sizing: border-box; max-width: calc(100vw - 6.5rem); }
 }
 @media (min-width: 46rem) {
   .bd-kin { --bang: 0px; position: relative; }
@@ -145,7 +146,7 @@
   .bd-trong { padding: 0 1.4rem 5.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bd-tha, .bd-khung .bd-lop, .bd-khung [class*='maplibregl-ctrl-bottom'] { transition: none; }
+  .bd-tha, .bd-khung .bd-lop, .bd-khung .leaflet-bottom, .bd-khung [class*='maplibregl-ctrl-bottom'] { transition: none; }
 }
 
 /* Cụm chỗ ở khi nhìn xa */
