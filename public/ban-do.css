@@ -79,10 +79,8 @@
 .bd-khung .bd-nut > * { flex: none; padding: .6rem 1.1rem; font-size: .9375rem; }
 .bd-phu { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; border: 1px solid #a9bbb6; border-radius: 999px; background: #fff; font-weight: 600; text-decoration: none; }
 .bd-phu svg { width: 1.2rem; }
-.bd-hinh { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; flex: none; border-radius: 12px; background: #c9552f; color: #fff; }
-.bd-hinh-diem { background: var(--ngoc); }
 .bd-khung .bd-phong { margin-top: .3rem; }
-.bd-khung .bd-phong img { width: 3.2rem; height: 3.2rem; border-radius: 12px; }
+.bd-khung .bd-phong img { flex: none; width: 4.4rem; height: 3.3rem; border-radius: 10px; }
 .bd-khung .bd-phong small { display: block; line-height: 1.4; }
 .bd-anh-diem { width: 100%; margin-top: .9rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
 .bd-so { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }

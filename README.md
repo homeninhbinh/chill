@@ -102,6 +102,12 @@ python ve-luoi-duong.py /tmp/overture ../../lib/luoi-duong.json.gz
 python cat-anh-dia-hinh.py ../../public/ban-do-nen
 ```
 
+## Giao diện và tranh minh hoạ
+
+Tranh ở trang chủ, ở từng điểm chơi và ở Home chưa có ảnh là hình tự vẽ bằng mã trong `scripts/ve-tranh.js`, không lấy từ web khác. Tải ảnh thật cho điểm chơi hoặc phòng trong `/quan-tri` thì web tự dùng ảnh thật thay tranh.
+
+Thêm một điểm chơi mới thì thêm một cảnh cùng mã vào `SCENES`, rồi chạy `node scripts/ve-tranh.js`. Màu của web nằm ở đầu `public/style.css`.
+
 ## SEO và công cụ AI
 
 - `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`. Nơi miễn phí hoặc chưa rõ giá có nguồn riêng trong `sources`.
