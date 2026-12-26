@@ -108,6 +108,8 @@ Tranh ở trang chủ, ở từng điểm chơi và ở Home chưa có ảnh là
 
 Thêm một điểm chơi mới thì thêm một cảnh cùng mã vào `SCENES`, rồi chạy `node scripts/ve-tranh.js`. Màu của web nằm ở đầu `public/style.css`.
 
+Logo là `public/icon.svg`, không có chữ nên đổi tên web không ảnh hưởng. `logo-180.png` dùng khi khách lưu web ra màn hình điện thoại, `logo-512.png` dùng cho Google. Đổi logo thì thay cả ba tệp.
+
 ## SEO và công cụ AI
 
 - `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`. Nơi miễn phí hoặc chưa rõ giá có nguồn riêng trong `sources`.
