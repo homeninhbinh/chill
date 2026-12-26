@@ -110,6 +110,8 @@ python cat-anh-dia-hinh.py ../../public/ban-do-nen
 
 Tranh ở trang chủ, ở từng điểm chơi và ở Home chưa có ảnh là hình tự vẽ bằng mã trong `scripts/ve-tranh.js`, không lấy từ web khác. Tải ảnh thật cho điểm chơi hoặc phòng trong `/quan-tri` thì web tự dùng ảnh thật thay tranh.
 
+Ảnh thật có giấy phép nằm ở `public/anh-diem/`, tác giả và giấy phép ghi trong `lib/anh-diem.js` và hiện ở trang `/nguon-anh`. Giấy phép bắt buộc ghi tên tác giả, nên không xoá các dòng này khi còn dùng ảnh. Ảnh bạn tải lên trong `/quan-tri` luôn được ưu tiên.
+
 Thêm một điểm chơi mới thì thêm một cảnh cùng mã vào `SCENES`, rồi chạy `node scripts/ve-tranh.js`. Màu của web nằm ở đầu `public/style.css`.
 
 Logo là `public/icon.svg`, không có chữ nên đổi tên web không ảnh hưởng. `logo-180.png` dùng khi khách lưu web ra màn hình điện thoại, `logo-512.png` dùng cho Google. Đổi logo thì thay cả ba tệp.

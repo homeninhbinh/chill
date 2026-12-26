@@ -637,3 +637,10 @@ button, input, textarea { font: inherit; color: inherit; }
   .cach-4, .cach-5, .cach-6 { margin-top: 1rem; }
   .cach-7, .cach-8 { margin-top: 1.6rem; }
 }
+
+/* Nguồn ảnh */
+.nguon-ds { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem; }
+.nguon-ds li { display: flex; gap: 1rem; align-items: center; }
+.nguon-ds img { flex: none; object-fit: cover; border-radius: 10px; }
+.nguon-ds b { display: block; }
+.nguon-ds span { min-width: 0; overflow-wrap: anywhere; }
