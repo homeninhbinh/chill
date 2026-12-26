@@ -178,11 +178,10 @@ Không chạy `docker compose down -v`, vì `-v` xoá volume chứa toàn bộ d
 
 ## Ảnh của các chỗ ở
 
-Ảnh của các chỗ trong `lib/cho-o.json` không nằm trong kho mã. Chuẩn bị một thư mục có `danh-sach.json` dạng `[{ name, lat, lng, photos: [{ file, small }] }]` và các tệp ảnh, đóng thành tệp tar, chép lên máy chủ rồi nạp khi web đang chạy:
+Ảnh của các chỗ trong `lib/cho-o.json` không nằm trong kho mã. Chuẩn bị một thư mục có `anh.json` dạng `[{ name, lat, lng, photos: [{ file, small }] }]` và các tệp ảnh, đóng thành tệp tar, chép lên máy chủ rồi nạp khi web đang chạy:
 
 ```bash
-docker compose cp dot-1.tar web:/tmp/dot-1.tar
-docker compose exec web sh -c 'mkdir /tmp/dot-1 && tar -xf /tmp/dot-1.tar -C /tmp/dot-1 && node scripts/nap-anh.js /tmp/dot-1; rm -rf /tmp/dot-1'
+bash scripts/nap-anh.sh /thư-mục-có-các-tệp-tar
 ```
 
 Mỗi chỗ có tối đa 5 ảnh, ảnh đầu là ảnh bìa. Nạp lại một chỗ thì ảnh của chỗ đó được thay. Tệp nằm trong `anh-cho-o` của thư mục dữ liệu và không nằm trong bản sao lưu, nên hãy giữ tệp tar. Phòng đã đăng mà chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã.

@@ -20,7 +20,7 @@ test('nạp ảnh cho chỗ ở khi web đang chạy, nạp lại thì thay ản
   t.after(() => { app.server.close(); app.server.closeAllConnections(); rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${app.server.address().port}`;
   const load = (list) => {
-    writeFileSync(join(folder, 'danh-sach.json'), JSON.stringify(list));
+    writeFileSync(join(folder, 'anh.json'), JSON.stringify(list));
     return execFileSync(process.execPath, [path('../scripts/nap-anh.js'), folder], { env: { ...process.env, DATA_DIR: dataDir }, encoding: 'utf8' });
   };
   const stay = STAYS[2];
