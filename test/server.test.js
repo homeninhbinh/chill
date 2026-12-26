@@ -11,7 +11,7 @@ const HIDDEN = {
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
 const SHOWN = { ...HIDDEN, name: 'Nhà Trọ Ông Sáu', place: '20.22621, 105.93313', note: 'Ghi chú kín' };
-const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư'];
+const SECRETS = ['Bí Mật', 'Riêng Tư'];
 const photo = readFileSync(new URL('../scripts/mau/room-deluxe-nho.webp', import.meta.url));
 
 let dir;
@@ -48,7 +48,7 @@ after(() => {
 
 const roomUrl = (id) => app.store.publicRoom(id).url;
 
-test('phòng không lộ toạ độ, địa chỉ hay ghi chú ở bất kỳ trang nào', async () => {
+test('phòng không lộ địa chỉ hay ghi chú ở bất kỳ trang nào', async () => {
   const url = roomUrl(ids.hidden);
   const paths = ['/', '/?gan=tam-coc', url, `${url}?diem=tam-coc&diem=trang-an`,
     `/?diem=tam-coc&diem=hoa-lu&ngay=2`, `/ban-do?phong=${ids.hidden}`,
@@ -58,7 +58,7 @@ test('phòng không lộ toạ độ, địa chỉ hay ghi chú ở bất kỳ t
     const seen = JSON.stringify([...response.headers]) + await response.text();
     for (const secret of SECRETS) assert.ok(!seen.includes(secret), `${path} lộ "${secret}"`);
   }
-  assert.ok(!JSON.stringify(app.store.publicRoom(ids.hidden)).match(/20\.24613|105\.92427|Bí Mật|Riêng Tư/));
+  assert.ok(!JSON.stringify(app.store.publicRoom(ids.hidden)).match(/Bí Mật|Riêng Tư/));
 });
 
 test('sửa phòng mà giữ vị trí thì chấm khách thấy không nhảy chỗ', () => {
@@ -68,14 +68,15 @@ test('sửa phòng mà giữ vị trí thì chấm khách thấy không nhảy c
   app.store.updateRoom(ids.hidden, HIDDEN);
 });
 
-test('mọi phòng đều chỉ hiện khu vực, kể cả khi dữ liệu gửi lên đòi hiện vị trí', async () => {
-  const id = app.store.createRoom({ ...SHOWN, exact: true });
+test('phòng hiện đúng vị trí, còn địa chỉ và ghi chú thì không', async () => {
+  const id = app.store.createRoom(SHOWN);
   for (const room of [ids.hidden, ids.shown, id]) {
     const page = await (await get(roomUrl(room))).text();
     assert.ok(!page.includes('google.com/maps'));
-    assert.ok(page.includes('Nhắn Zalo để nhận địa chỉ chính xác'));
-    assert.doesNotMatch(page, /20\.22621|105\.93313|Bí Mật|Ghi chú kín/);
+    assert.ok(page.includes('Nhắn Zalo để hỏi phòng và đường vào'));
+    assert.doesNotMatch(page, /Bí Mật|Ghi chú kín/);
   }
+  assert.deepEqual(app.store.publicRoom(id).place, { lat: 20.22621, lng: 105.93313, radius: 0 });
   app.store.deleteRoom(id);
 });
 

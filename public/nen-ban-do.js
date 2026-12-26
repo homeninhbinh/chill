@@ -129,7 +129,7 @@ export function setRelief(map, on, { move = true } = {}) {
 
 // Khu vực quanh một chỗ ở. Tâm đã được xê dịch từ máy chủ.
 export function showArea(map, place) {
-  map.getSource('vung').setData(collection(place ? [feature('Polygon', [ring(place).map(lngLat)])] : []));
+  map.getSource('vung').setData(collection(place?.radius ? [feature('Polygon', [ring(place).map(lngLat)])] : []));
 }
 
 // Khung chứa đủ các điểm, dạng [[tây, nam], [đông, bắc]]. Bỏ qua điểm nằm ngoài vùng có ảnh.

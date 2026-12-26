@@ -170,8 +170,13 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   }
 
   async function sendPhoto(req, res, name) {
-    const path = join(store.photoDir, name);
-    const info = await stat(path).catch(() => null);
+    let path;
+    let info;
+    for (const folder of [store.photoDir, store.stayPhotoDir]) {
+      path = join(folder, name);
+      info = await stat(path).catch(() => null);
+      if (info) break;
+    }
     if (!info) return notFound(req, res);
     res.writeHead(200, {
       'Content-Type': TYPES[extname(name)],
@@ -283,7 +288,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     return sendJson(req, res, 200, route);
   }
 
-  // Bản đồ miễn phí: đường từ vị trí gần đúng của phòng, hoặc của chỗ ở có mã, tới mọi điểm du lịch.
+  // Bản đồ miễn phí: đường từ phòng, hoặc từ chỗ ở có mã, tới mọi điểm du lịch.
   function sendRoads(req, res, url) {
     const [[kind, id] = [], ...rest] = url.searchParams;
     if (rest.length || !['phong', 'cho'].includes(kind)) throw new HttpError(400, 'Chỉ nhận mã phòng hoặc mã chỗ ở.');
@@ -367,6 +372,8 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path === '/api/cho-o' && maps.free) {
       return sendJson(req, res, 200, store.publicStays(), { 'Cache-Control': 'public, max-age=300' });
     }
+    const stayPhotos = /^\/api\/cho-o\/(\d{1,6})\/anh$/.exec(path);
+    if (stayPhotos && maps.free) return sendJson(req, res, 200, store.stayPhotos(stayPhotos[1]), { 'Cache-Control': 'public, max-age=300' });
     if (path === '/ban-do') {
       // Nút "Vị trí của tôi". Vị trí của khách chỉ dùng trong trình duyệt, không gửi về máy chủ.
       if (maps.free) allowLocation(res);

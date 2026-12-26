@@ -397,6 +397,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .cho-ds .bang-km li[hidden] { display: none; }
 .cho-ds .bang-km a { flex: 1; min-width: 0; margin: -.55rem 0; }
 .cho-ds .bang-km small { display: block; }
+.cho-ds .bang-km a:has(img) { display: flex; gap: .8rem; align-items: center; }
+.cho-ds .bang-km img { flex: none; width: 4.5rem; height: 3.4rem; border-radius: 8px; object-fit: cover; }
 .cho-ds .bang-km b { max-width: 45%; font-weight: 600; text-align: right; white-space: normal; }
 .xa-hon { max-width: 34rem; margin-top: 1.25rem; }
 .xa-hon summary { padding: .7rem 0; font-weight: 600; cursor: pointer; }

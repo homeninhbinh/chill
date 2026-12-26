@@ -14,7 +14,7 @@ const HIDDEN = {
   name: 'Nhà Của Bà Tư', price: 500000, guests: 2, place: '20.24613, 105.92427',
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
-const SECRETS = /20\.24613|105\.92427|Bí Mật|Riêng Tư|KHOA-MAY-CHU/;
+const SECRETS = /Bí Mật|Riêng Tư|KHOA-MAY-CHU/;
 const ROUTE = {
   distanceMeters: 2345, duration: '601s', warnings: [],
   polyline: { geoJsonLinestring: { coordinates: [[105.925, 20.245], [105.93, 20.25]] } },
@@ -55,7 +55,7 @@ beforeEach(async () => {
 });
 afterEach(() => stop(app));
 
-test('trang bản đồ không lộ vị trí thật, địa chỉ, ghi chú hay khoá máy chủ', async () => {
+test('trang bản đồ không lộ địa chỉ, ghi chú hay khoá máy chủ', async () => {
   app.store.deleteRoom(ids.shown);
   for (const path of ['/ban-do', `/ban-do?phong=${ids.hidden}`, `/ban-do/${ids.hidden}`, `/api/duong-di?phong=${ids.hidden}&diem=tam-coc`]) {
     const response = await get(path);
@@ -64,10 +64,10 @@ test('trang bản đồ không lộ vị trí thật, địa chỉ, ghi chú hay
   }
   const page = await (await get(`/ban-do/${ids.hidden}`)).text();
   assert.doesNotMatch(page, /google\.com\/maps/);
-  assert.match(page, /Nhắn Zalo để nhận địa chỉ chính xác/);
+  assert.match(page, /Nhắn Zalo để hỏi phòng và đường vào/);
 });
 
-test('gửi cho Google vị trí đã xê dịch của phòng giấu vị trí', async () => {
+test('gửi cho Google vị trí của phòng', async () => {
   const { place } = app.store.publicRoom(ids.hidden);
   const route = await (await get(`/api/duong-di?phong=${ids.hidden}&diem=tam-coc`)).json();
   assert.deepEqual(calls[0].body.origin.location.latLng, { latitude: place.lat, longitude: place.lng });
@@ -166,7 +166,7 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
   assert.equal(calls.length, 0);
 });
 
-test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá và vị trí gần đúng', async () => {
+test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá, ảnh và vị trí', async () => {
   stop(app);
   app = await start({});
   base = `http://127.0.0.1:${app.server.address().port}`;
@@ -179,11 +179,11 @@ test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá và v�
   for (const stay of shown) {
     const real = STAYS.find((item) => item.ma === listed.get(stay.ma));
     codes.set(real.ma, stay.ma);
-    assert.deepEqual(Object.keys(stay), ['ma', 'ten', 'loai', 'khu', 'lat', 'lng', 'radius', 'gia', 'giaDen', 'nguonGia']);
+    assert.deepEqual(Object.keys(stay), ['ma', 'ten', 'loai', 'khu', 'lat', 'lng', 'radius', 'gia', 'giaDen', 'nguonGia', 'bia']);
     assert.equal(stay.ten, real.ten);
-    assert.ok(distanceKm(stay, real) * 1000 < stay.radius + 1, 'vòng tròn chứa chỗ thật');
-    assert.ok(distanceKm(stay, real) * 1000 > 49, 'chấm không nằm ở chỗ thật');
-    assert.notEqual(groundAt(stay), 0, `Home ${stay.ma} nằm dưới nước`);
+    if (real.gan) assert.ok(stay.radius >= 100 && distanceKm(stay, real) * 1000 < stay.radius + 1, 'chưa chắc vị trí thì có vòng tròn');
+    else assert.deepEqual([stay.lat, stay.lng, stay.radius], [real.lat, real.lng, 0]);
+    assert.ok(!stay.radius || groundAt(stay) !== 0, `Home ${stay.ma} nằm dưới nước`);
   }
   assert.ok(shown.filter((stay) => codes.get(stay.ma) === stay.ma).length < 50, 'mã không theo thứ tự trong tệp công khai');
 

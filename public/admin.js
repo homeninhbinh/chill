@@ -201,7 +201,7 @@ const roomForm = {
       chips('amenities', AMENITIES, 'Tiện nghi hay gặp')),
     el('fieldset', {},
       el('legend', {}, 'Vị trí'),
-      el('p', {}, 'Khách thấy một chấm lệch 50 đến 100 m, không thấy toạ độ và địa chỉ thật. Chốt xong bạn tự gửi vị trí qua Zalo.'),
+      el('p', {}, 'Khách thấy ghim ở đúng vị trí này. Địa chỉ và ghi chú thì chỉ bạn thấy.'),
       field('Toạ độ hoặc đường dẫn Google Maps', 'place', room.place, { placeholder: '20.2298, 105.9342', hint: 'Điện thoại: mở Google Maps, giữ ngón tay vào chỗ ở rồi chép dãy số hiện ra. Máy tính: bấm chuột phải vào chỗ ở rồi bấm dòng toạ độ.' }),
       hereButton(),
       field('Địa chỉ', 'address', room.address, { maxLength: 300, secret: true })),
@@ -463,7 +463,7 @@ function codeLookup() {
   };
   return el('section', { className: 'tra-ma' },
     el('h2', {}, 'Tra chỗ ở và nhập giá'),
-    el('p', {}, 'Khách thấy tên, khoảng giá và vị trí lệch 50 đến 100 m. Gõ tên hoặc mã vào đây để xem vị trí thật, số điện thoại và nhập giá.'),
+    el('p', {}, 'Khách thấy tên, ảnh, khoảng giá và vị trí. Gõ tên hoặc mã vào đây để xem số điện thoại, địa chỉ và nhập giá.'),
     el('form', { className: 'hang', onsubmit: look }, el('label', { className: 'o' }, el('span', {}, 'Tên hoặc mã'), input), el('button', { className: 'nut' }, 'Tra')),
     result,
     homeTable());

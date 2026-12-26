@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groundAt } from '../lib/cho-dat.js';
-import { SIGHTS, distanceKm, parsePlace, publicPlace } from '../lib/geo.js';
+import { SIGHTS, distanceKm, parsePlace, roughPlace } from '../lib/geo.js';
 
-test('chấm khách thấy cách chỗ thật 50 đến 100 m, không ở dưới nước, và không đổi', () => {
+test('chấm gần đúng cách toạ độ gốc 50 đến 100 m, không ở dưới nước, và không đổi', () => {
   for (let lat = 20.15; lat < 20.4; lat += 0.0071) {
     for (let lng = 105.8; lng < 106; lng += 0.0037) {
       for (const seed of [0, 7, 2 ** 39 + 1]) {
-        const shown = publicPlace({ lat, lng }, seed);
+        const shown = roughPlace({ lat, lng }, seed);
         const away = distanceKm({ lat, lng }, shown) * 1000;
         assert.ok(away > 49 && away < shown.radius + 1, `${lat}, ${lng}: ${away} m`);
         assert.notEqual(groundAt(shown), 0);
-        assert.deepEqual(publicPlace({ lat, lng }, seed), shown);
+        assert.deepEqual(roughPlace({ lat, lng }, seed), shown);
       }
     }
   }
 });
 
-test('biết chấm và mã nguồn vẫn không biết hướng lệch', () => {
+test('độ lệch của chấm gần đúng là ngẫu nhiên', () => {
   const place = { lat: 20.24613, lng: 105.92427 };
-  const spots = new Set(Array.from({ length: 200 }, (_, seed) => JSON.stringify(publicPlace(place, seed))));
+  const spots = new Set(Array.from({ length: 200 }, (_, seed) => JSON.stringify(roughPlace(place, seed))));
   assert.ok(spots.size > 10);
 });
 

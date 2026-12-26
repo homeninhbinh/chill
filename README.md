@@ -62,13 +62,13 @@ Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên x
 - Lịch tính theo giờ: bắt đầu từ giờ khách đến, về kịp giờ khách về, chừa giờ ăn trưa, nhận phòng và trả phòng, tránh giờ đóng cửa và giờ nắng ở Hang Múa. Giờ của từng điểm nằm trong `TIMES` của `lib/diem-choi.js`.
 - Khách đổi được thứ tự điểm. Thứ tự nằm trong đường dẫn (`xep=hang-mua,trang-an.tam-coc`, dấu chấm ngăn các ngày) cùng giờ đến `den` và giờ về `ve`, nên đường dẫn trong tin Zalo mở lại đúng lịch của khách.
 - `lib/diem-choi.js` giữ giá vé, giờ mở cửa và nguồn của chúng.
-- API chỉ nhận mã phòng và mã điểm. Đường tính từ vị trí đã xê dịch, không từ vị trí thật.
+- API chỉ nhận mã phòng và mã điểm. API không nhận toạ độ tuỳ ý.
 
 ### Mã Home
 
-Khách thấy tên của mọi chỗ ở kèm một mã như **Home 001**, vì có nhiều chỗ trùng tên. Địa chỉ, điện thoại, toạ độ thật và ghi chú chỉ có trong `/quan-tri`. Khách nhắn tên hoặc mã qua Zalo thì vào mục **Phòng**, gõ vào ô **Tra chỗ ở và nhập giá**. Trang `/cho-o` liệt kê mọi chỗ theo khu và có ô tìm tên.
+Khách thấy tên của mọi chỗ ở kèm một mã như **Home 001**, vì có nhiều chỗ trùng tên. Địa chỉ, điện thoại và ghi chú chỉ có trong `/quan-tri`. Khách nhắn tên hoặc mã qua Zalo thì vào mục **Phòng**, gõ vào ô **Tra chỗ ở và nhập giá**. Trang `/cho-o` liệt kê mọi chỗ theo khu và có ô tìm tên.
 
-Cũng ở đó có nút **Tải bảng Home về Excel**: mọi mã kèm tên, vị trí thật và link Google Maps. Điện thoại và địa chỉ không nằm trong kho mã, nên chủ web mở tệp `danh-sach-cho-o.json` trong trang quản trị một lần, máy chủ giữ lại trong bảng `contacts`.
+Cũng ở đó có nút **Tải bảng Home về Excel**: mọi mã kèm tên, vị trí và link Google Maps. Điện thoại và địa chỉ không nằm trong kho mã, nên chủ web mở tệp `danh-sach-cho-o.json` trong trang quản trị một lần, máy chủ giữ lại trong bảng `contacts`.
 
 Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và không cấp lại cho chỗ khác. Mã của các chỗ trong `lib/cho-o.json` được xếp ngẫu nhiên và khác với `ma` trong tệp, vì tệp này công khai trên GitHub. Chỗ nào được đăng thành phòng thì giữ nguyên mã. Mất cơ sở dữ liệu là mất mã, nên hãy sao lưu.
 
@@ -98,7 +98,7 @@ Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, n
 | Đường, sông, ruộng, tên xã, lưới đường xe máy | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
 | Hình nhà cửa | Overture Maps, gộp từ OpenStreetMap, Microsoft ML Buildings và Google Open Buildings, giấy phép ODbL |
 
-Các chỗ ở khác nằm trong `lib/cho-o.json`. Khách nhận tên, mã, loại, khu, giá và vị trí gần đúng qua `/api/cho-o`; toạ độ thật không rời máy chủ. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp, giữ nguyên `ma` của các dòng khác. Các chỗ này không có trên bản đồ Google.
+Các chỗ ở khác nằm trong `lib/cho-o.json`. Khách nhận tên, mã, loại, khu, giá, ảnh bìa và vị trí qua `/api/cho-o`. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp, giữ nguyên `ma` của các dòng khác. Các chỗ này không có trên bản đồ Google.
 
 Trên điện thoại, bản đồ tải ô độ cao thưa hơn, vẽ tối đa ở độ nét 2x và tự giảm độ nét khi máy vẽ chậm. Khách bật tiết kiệm dữ liệu thì phải bấm nút mới tải bản đồ.
 
@@ -174,16 +174,24 @@ docker compose --profile https up -d --build
 
 Không chạy `docker compose down -v`, vì `-v` xoá volume chứa toàn bộ dữ liệu.
 
-## Giấu vị trí
+## Ảnh của các chỗ ở
 
-Mọi chỗ ở trên web chỉ hiện khu vực gần đúng và không có chỉ đường tới nơi. Tên thì công khai, nên khách vẫn có thể tự tìm tên đó trên Google Maps. Khách nhắn Zalo, chốt xong thì bạn tự gửi vị trí.
+Ảnh của các chỗ trong `lib/cho-o.json` không nằm trong kho mã. Chuẩn bị một thư mục có `danh-sach.json` dạng `[{ name, lat, lng, photos: [{ file, small }] }]` và các tệp ảnh, đóng thành tệp tar, chép lên máy chủ rồi nạp khi web đang chạy:
 
-- `publicPlace` trong `lib/geo.js` đặt chấm lệch 50 đến 100 m so với chỗ thật, luôn ở trên đất. Độ lệch là số ngẫu nhiên lưu trong cơ sở dữ liệu, mỗi Home một số và không đổi. Ở nơi thưa nhà, khách vẫn có thể đoán ra chỗ thật.
+```bash
+docker compose cp dot-1.tar web:/tmp/dot-1.tar
+docker compose exec web sh -c 'mkdir /tmp/dot-1 && tar -xf /tmp/dot-1.tar -C /tmp/dot-1 && node scripts/nap-anh.js /tmp/dot-1; rm -rf /tmp/dot-1'
+```
+
+Mỗi chỗ có tối đa 5 ảnh, ảnh đầu là ảnh bìa. Nạp lại một chỗ thì ảnh của chỗ đó được thay. Tệp nằm trong `anh-cho-o` của thư mục dữ liệu và không nằm trong bản sao lưu, nên hãy giữ tệp tar. Phòng đã đăng mà chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã.
+
+## Khách thấy gì
+
+- Tên, ảnh, khoảng giá và vị trí của mọi chỗ ở đều công khai. Địa chỉ, điện thoại chủ nhà và ghi chú riêng thì không. Khách liên hệ qua Zalo của web.
+- Chỗ có `gan: true` trong `lib/cho-o.json` là chỗ có toạ độ chưa đáng tin: lệch hơn 100 m so với nguồn khác, trùng toạ độ với từ hai chỗ khác, hoặc rơi xuống nước. Chỗ đó hiện một chấm gần đúng (`roughPlace` trong `lib/geo.js`), kèm vòng tròn. Kiểm tra lại toạ độ rồi thì xoá `gan`.
 - `lib/cho-dat.bin.gz` đánh dấu nước, đất và nhà cửa, tạo bằng `scripts/ban-do-nen/ve-cho-dat.py`.
-- Các chỗ ở khác được rải đều quanh tâm ô lưới (`lib/cho-o.js`), nên từ chấm trên bản đồ không suy ra được chỗ thật.
-- Mọi khoảng cách và lịch trình đều tính từ điểm đã xê dịch.
-- `toPublic` trong `lib/store.js` là nơi duy nhất tạo dữ liệu cho khách, và chỉ liệt kê trường được phép. Toạ độ thật, địa chỉ và ghi chú riêng không đi qua đây.
-- Ảnh tải lên bị xoá GPS và thông tin máy ảnh. Web không nhận ra được biển hiệu hay số nhà trong ảnh, nên bạn cần tự kiểm tra.
+- `toPublic` trong `lib/store.js` là nơi duy nhất tạo dữ liệu phòng cho khách, và chỉ liệt kê trường được phép.
+- Ảnh tải lên bị xoá GPS và thông tin máy ảnh. Web không nhận ra được số điện thoại hay biển hiệu trong ảnh, nên bạn cần tự kiểm tra.
 
 Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và toạ độ trong `lib/cho-o.json` (dữ liệu mở của Overture). Không đưa `.env` hoặc thư mục `data` lên kho.
 
@@ -192,7 +200,7 @@ Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và to�
 | Tệp | Nội dung |
 | --- | --- |
 | `server.js` | Đường dẫn, API quản trị, tiêu đề bảo mật CSP |
-| `lib/geo.js` | Điểm du lịch, khoảng cách, xê dịch vị trí, xếp lịch |
+| `lib/geo.js` | Điểm du lịch, khoảng cách, vị trí gần đúng |
 | `lib/store.js` | SQLite, tệp ảnh, dữ liệu cho khách xem |
 | `lib/images.js` | Kiểm tra ảnh và xoá thông tin ẩn |
 | `lib/views.js`, `lib/html.js` | HTML |
@@ -204,7 +212,7 @@ Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và to�
 | `public/` | Giao diện khách và trang quản trị |
 | `public/nen-ban-do.js` | Phần chung của bản đồ miễn phí: màu sắc, kiểu phẳng và vệ tinh 3D |
 | `public/dia-hinh.js`, `public/bang-keo.js` | Trang bản đồ kín màn hình và bảng kéo |
-| `lib/cho-o.js` | Các chỗ ở khác, giấu vị trí thật |
+| `lib/cho-o.js` | Các chỗ ở khác |
 | `public/ban-do.js` | Bản đồ Google |
 | `public/ghim.js` | Ghim và vòng tròn dùng chung cho hai bản đồ |
 | `google/` | Kiểu bản đồ để tải lên Google Cloud |

@@ -10,7 +10,7 @@ const HIDDEN = {
   name: 'Nhà Của Bà Tư', price: 500000, guests: 2, place: '20.24613, 105.92427', amenities: 'Wi-Fi',
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', description: 'Phòng </script>yên tĩnh.', published: true,
 };
-const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư'];
+const SECRETS = ['Bí Mật', 'Riêng Tư'];
 
 let dir;
 let app;

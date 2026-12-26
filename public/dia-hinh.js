@@ -1,5 +1,5 @@
 // Trang bản đồ kín màn hình: phòng của web, điểm du lịch và các chỗ ở khác.
-// Dữ liệu trong trang chỉ có vị trí gần đúng của chỗ ở, đã được xê dịch từ máy chủ.
+// Chỗ ở có `radius` lớn hơn 0 là chưa chắc vị trí: chấm chỉ gần đúng, chỗ thật nằm trong vòng tròn.
 
 const VERSION = new URL(import.meta.url).search;
 const [{ pin, ring }, { sendToZalo }, { dragSheet }, {
@@ -141,6 +141,32 @@ function bring(point, zoom = 0) {
 
 const placeOf = ({ kind, item }) => (kind === 'phong' ? item.place : item);
 
+// Ảnh của chỗ ở chỉ tải khi khách mở thẻ.
+async function showPhotos(stay) {
+  const list = document.querySelector('[data-cho-anh]');
+  const note = document.querySelector('[data-cho-ghi]');
+  list.replaceChildren();
+  list.hidden = !stay.bia;
+  note.textContent = `${stay.radius ? 'Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ' : ''}${stay.bia ? 'Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở' : 'Nhắn Zalo để xin ảnh, hỏi phòng trống'} và hỏi đường vào.`;
+  if (!stay.bia) return;
+  const response = await fetch(`/api/cho-o/${stay.ma}/anh`).catch(() => null);
+  const photos = response?.ok ? await response.json() : [];
+  if (selected.item !== stay) return;
+  list.hidden = !photos.length;
+  list.scrollLeft = 0;
+  list.append(...photos.map(({ file, small, width, smallWidth }, i) => {
+    const picture = Object.assign(document.createElement('img'), {
+      sizes: '17rem', srcset: `/anh/${small} ${smallWidth}w, /anh/${file} ${width}w`, src: `/anh/${small}`,
+      alt: `${stay.ten}, ảnh ${i + 1} trên ${photos.length}`, width: 320, height: 240,
+    });
+    const link = Object.assign(document.createElement('a'), { href: `/anh/${file}`, target: '_blank', rel: 'noopener' });
+    link.append(picture);
+    const row = document.createElement('li');
+    row.append(link);
+    return row;
+  }));
+}
+
 function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
   const before = selected;
   selected = next;
@@ -153,6 +179,7 @@ function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
     node.querySelector('[data-cho-ten]').textContent = item.ten;
     node.querySelector('[data-cho-gia]').textContent = stayPrice(item);
     node.querySelector('[data-cho-khu]').textContent = `${stayKind(item)}. Mã ${homeName(item)}`;
+    showPhotos(item);
     const ask = node.querySelector('[data-tin]');
     if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${item.ten} (${homeName(item)}). Còn phòng trống không${item.gia && !item.nguonGia ? '' : ' và giá bao nhiêu'} ạ?`;
   }
