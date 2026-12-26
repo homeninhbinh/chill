@@ -184,15 +184,15 @@ const roomForm = {
         if (saved.id) view.roomId = saved.id;
       }, room.id ? 'Đã lưu phòng.' : 'Đã tạo phòng. Giờ hãy thêm ảnh.'),
     },
-    field('Tên thật', 'name', room.name, { required: true, maxLength: 80, hint: room.id ? `Chỉ bạn thấy. Khách thấy "${room.home}".` : 'Chỉ bạn thấy. Khách thấy một mã như "Home 001", web tự đặt khi bạn lưu.' }),
+    field('Tên chỗ ở', 'name', room.name, { required: true, maxLength: 80, hint: `Khách thấy tên này trên web${room.id ? `, kèm mã ${room.home}` : ''}.` }),
     el('div', { className: 'hang' },
-      priceField('Giá thấp nhất một đêm', 'price', room.price, 'Đồng. Để trống thì hiện "Hỏi giá qua Zalo".'),
-      priceField('Giá cao nhất một đêm', 'price_max', room.price_max, 'Đồng. Chỉ có một giá thì để trống.')),
+      priceField('Giá một phòng một đêm, thấp nhất', 'price', room.price, 'Đồng. Để trống thì hiện "Hỏi giá qua Zalo".'),
+      priceField('Giá một phòng một đêm, cao nhất', 'price_max', room.price_max, 'Đồng. Chỉ có một giá thì để trống.')),
     el('div', { className: 'o' },
       field('Các loại phòng', 'types', room.types, { type: 'textarea', rows: 3, maxLength: 1000, hint: 'Mỗi dòng một loại, không cần ghi giá. Khách hỏi giá từng loại qua Zalo.' }),
       chips('types', TYPES, 'Loại phòng hay gặp')),
     el('div', { className: 'hang' },
-      field('Số khách tối đa', 'guests', room.guests, { type: 'number', min: 1, max: 100, inputMode: 'numeric' }),
+      field('Cả Home ở được tối đa bao nhiêu khách', 'guests', room.guests, { type: 'number', min: 1, max: 100, inputMode: 'numeric' }),
       field('Giường', 'beds', room.beds, { maxLength: 80, placeholder: '1 giường đôi' }),
       field('Khu vực', 'area', room.area, { maxLength: 80, placeholder: 'Gần Tam Cốc' })),
     field('Mô tả', 'description', room.description, { type: 'textarea', rows: 5, maxLength: 5000 }),
@@ -201,7 +201,7 @@ const roomForm = {
       chips('amenities', AMENITIES, 'Tiện nghi hay gặp')),
     el('fieldset', {},
       el('legend', {}, 'Vị trí'),
-      el('p', {}, 'Khách thấy một chấm lệch 50 đến 100 m, không thấy toạ độ và địa chỉ thật. Chốt xong bạn tự gửi vị trí qua Zalo.'),
+      el('p', {}, 'Khách thấy ghim ở đúng vị trí này. Địa chỉ và ghi chú thì chỉ bạn thấy.'),
       field('Toạ độ hoặc đường dẫn Google Maps', 'place', room.place, { placeholder: '20.2298, 105.9342', hint: 'Điện thoại: mở Google Maps, giữ ngón tay vào chỗ ở rồi chép dãy số hiện ra. Máy tính: bấm chuột phải vào chỗ ở rồi bấm dòng toạ độ.' }),
       hereButton(),
       field('Địa chỉ', 'address', room.address, { maxLength: 300, secret: true })),
@@ -215,15 +215,93 @@ const roomForm = {
   },
 };
 
+// Kéo một khung trên ảnh để làm nhoè biển hiệu, số nhà. Ảnh mới thay hẳn ảnh cũ trên máy chủ.
+async function coverSign(photo) {
+  const picture = new Image();
+  picture.src = `/anh/${photo.file}`;
+  try {
+    await picture.decode();
+  } catch {
+    say('Không mở được ảnh này. Hãy thử lại.', true);
+    return draw();
+  }
+  const canvas = el('canvas', { width: picture.naturalWidth, height: picture.naturalHeight, ariaLabel: 'Ảnh cần che' });
+  const context = canvas.getContext('2d');
+  const boxes = [];
+  let dragging = null;
+  // Thu vùng chọn về vài ô màu rồi phóng lại, nên không khôi phục được chữ.
+  const blur = ({ x, y, w, h }) => {
+    if (w < 4 || h < 4) return;
+    const cell = Math.max(w, h) / 6;
+    const tiny = el('canvas', { width: Math.max(2, Math.round(w / cell)), height: Math.max(2, Math.round(h / cell)) });
+    tiny.getContext('2d').drawImage(picture, x, y, w, h, 0, 0, tiny.width, tiny.height);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(tiny, x, y, w, h);
+  };
+  const paint = () => {
+    context.drawImage(picture, 0, 0);
+    boxes.forEach(blur);
+    if (dragging) {
+      blur(dragging.box);
+      context.lineWidth = canvas.width / 200;
+      context.strokeStyle = '#f2b705';
+      context.strokeRect(dragging.box.x, dragging.box.y, dragging.box.w, dragging.box.h);
+    }
+    save.disabled = !boxes.length;
+    undo.disabled = !boxes.length;
+  };
+  const spot = (event) => {
+    const area = canvas.getBoundingClientRect();
+    const inside = (value, max) => Math.min(max, Math.max(0, value * max));
+    return { x: inside((event.clientX - area.left) / area.width, canvas.width), y: inside((event.clientY - area.top) / area.height, canvas.height) };
+  };
+  canvas.addEventListener('pointerdown', (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    const from = spot(event);
+    dragging = { from, box: { ...from, w: 0, h: 0 } };
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    const { from } = dragging;
+    const to = spot(event);
+    dragging.box = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y) };
+    paint();
+  });
+  const release = () => {
+    if (dragging && dragging.box.w >= 8 && dragging.box.h >= 8) boxes.push(dragging.box);
+    dragging = null;
+    paint();
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+
+  const undo = el('button', { type: 'button', className: 'phu', onclick: () => { boxes.pop(); paint(); } }, 'Bỏ vùng vừa che');
+  const save = el('button', { type: 'button', className: 'nut', onclick: action(async () => {
+    const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', 0.88); });
+    if (!blob) throw new Error('Không xử lý được ảnh.');
+    await api('PUT', `anh/${photo.id}`, blob);
+    await api('PUT', `anh/${photo.id}/nho`, await shrink(blob, 800));
+    dialog.close();
+  }, 'Đã che và thay ảnh.') }, 'Lưu ảnh đã che');
+  const dialog = el('dialog', { className: 'che-anh', onclose: () => dialog.remove() },
+    el('p', {}, 'Kéo ngón tay hoặc chuột trên ảnh để che biển hiệu, số nhà. Che được nhiều chỗ.'),
+    canvas,
+    el('div', { className: 'nut-hang' }, save, undo, el('button', { type: 'button', className: 'phu', onclick: () => dialog.close() }, 'Đóng')));
+  document.body.append(dialog);
+  paint();
+  dialog.showModal();
+}
+
 function photoList(room) {
   return el('section', {},
     el('h2', {}, 'Ảnh phòng'),
-    el('p', {}, 'Ảnh đầu tiên là ảnh bìa. GPS trong ảnh được xoá khi tải lên, nhưng hãy tránh ảnh có biển hiệu hoặc số nhà.'),
+    el('p', {}, 'Nên có 3 đến 5 ảnh thật: giường, nhà vệ sinh, view, chỗ ngồi chơi. Khách vuốt xem 5 ảnh đầu ngay ở thẻ phòng. Ảnh nào thấy biển hiệu hoặc số nhà thì bấm "Che biển hiệu". Chỉ đăng ảnh chủ nhà cho phép dùng.'),
     el('ul', { className: 'luoi' }, room.photos.map((photo, i) => el('li', {},
       el('img', { src: `/anh/${photo.small ?? photo.file}`, alt: `Ảnh ${i + 1}` }),
       i === 0
         ? el('b', {}, 'Ảnh bìa')
         : el('button', { type: 'button', onclick: action(() => api('PUT', `anh/${photo.id}/bia`), 'Đã đổi ảnh bìa.') }, 'Đặt làm bìa'),
+      el('button', { type: 'button', onclick: () => coverSign(photo) }, 'Che biển hiệu'),
       deleteButton('Xoá ảnh', () => api('DELETE', `anh/${photo.id}`), 'Đã xoá ảnh.')))),
     filePicker('Thêm ảnh', {
       multiple: true,
@@ -259,7 +337,7 @@ function roomsTab() {
       el('button', { type: 'button', onclick: () => go({ tab: 'phong', roomId: room.id }) },
         room.photos[0] ? el('img', { src: `/anh/${room.photos[0].small ?? room.photos[0].file}`, alt: '' }) : el('span', { className: 'o-trong' }),
         el('span', {}, el('b', {}, `${room.home}: ${room.name}`),
-          [room.published ? 'Đang hiện cho khách' : 'Chưa hiện cho khách', room.sample && 'phòng mẫu'].filter(Boolean).join(', ')))))),
+          [room.published ? 'Đang hiện cho khách' : 'Chưa hiện cho khách', room.photos.length < 3 && (room.photos.length ? `mới có ${room.photos.length} ảnh` : 'chưa có ảnh'), room.sample && 'phòng mẫu'].filter(Boolean).join(', ')))))),
   ];
 }
 
@@ -330,36 +408,63 @@ async function addDrafts() {
   say(`Đã thêm ${chosen.length} phòng nháp. Khách chưa thấy các phòng này.`);
 }
 
-// Khách nhắn "Home 217" thì tra ở đây ra tên và vị trí thật.
+// Giá một chỗ trong danh sách, chưa cần tạo phòng.
+function stayPriceForm(stay) {
+  return el('form', { onsubmit: action((event) => api('PUT', `cho-o/${stay.ma}/gia`, Object.fromEntries(new FormData(event.currentTarget))), `Đã lưu giá của ${stay.ten}.`) },
+    el('div', { className: 'hang' },
+      priceField('Giá một đêm, thấp nhất', 'price', stay.price, 'Đồng. Để trống thì khách thấy "Hỏi giá".'),
+      priceField('Giá một đêm, cao nhất', 'price_max', stay.price_max, 'Đồng. Chỉ có một giá thì để trống.')),
+    el('button', { className: 'nut' }, 'Lưu giá'));
+}
+
+// Khách nhắn tên hoặc mã như "Home 217" thì tra ở đây ra vị trí thật và liên hệ.
 function codeLookup() {
-  const input = el('input', { type: 'text', name: 'ma', required: true, autocomplete: 'off', placeholder: 'Home 217' });
+  const input = el('input', { type: 'text', name: 'ma', required: true, autocomplete: 'off', placeholder: 'Amira Homestay hoặc Home 217' });
   const result = el('div', { role: 'status' });
+  // Tìm theo tên. Nhiều chỗ khớp thì liệt kê để bấm chọn.
+  const byName = async () => {
+    const words = searchable(input.value).split(/\s+/).filter(Boolean);
+    const response = await fetch('/api/cho-o', { cache: 'no-cache' });
+    const stays = response.ok ? await response.json() : [];
+    const found = [...state.rooms.map(({ code, home, name }) => ({ code, label: `${name} (${home})` })),
+      ...stays.map(({ ma, ten, khu }) => ({ code: ma, label: `${ten}, ${khu}` }))]
+      .filter(({ label }) => words.every((word) => searchable(label).includes(word)));
+    if (!found.length) throw new Error('Không thấy chỗ nào tên như vậy.');
+    if (found.length === 1) return found[0].code;
+    result.replaceChildren(
+      el('p', {}, found.length > 20 ? `Có ${found.length} chỗ, đang hiện 20 chỗ đầu. Gõ thêm chữ để thu hẹp.` : `Có ${found.length} chỗ, bấm để chọn.`),
+      el('ul', { className: 'tra-ds' }, found.slice(0, 20).map(({ code, label }) => el('li', {}, el('button', { type: 'button', onclick: () => { input.value = String(code); look(); } }, label)))));
+    return null;
+  };
   const look = async (event) => {
-    event.preventDefault();
+    event?.preventDefault();
     try {
-      const code = Number(/^\s*(?:home)?[\s-]*(\d{1,6})\s*$/i.exec(input.value)?.[1]);
-      if (!code) throw new Error('Hãy nhập mã như Home 217 hoặc 217.');
+      const code = Number(/^\s*(?:home)?[\s-]*(\d{1,6})\s*$/i.exec(input.value)?.[1]) || await byName();
+      if (!code) return;
       const posted = state.rooms.find((room) => room.code === code);
       if (posted) return go({ tab: 'phong', roomId: posted.id });
       const { stay } = await api('GET', `cho-o/${code}`);
       const place = `${stay.lat}, ${stay.lng}`;
-      result.replaceChildren(
+      result.replaceChildren(...[
         el('p', {}, el('b', {}, `${stay.home}: ${stay.ten}`), `, ${[stay.loai, stay.khu].filter(Boolean).join(', ')}`),
         stay.phone && el('p', {}, 'Điện thoại: ', el('a', { href: `tel:${stay.phone.split(/[,;]/)[0].replace(/[^\d+]/g, '')}` }, stay.phone)),
         stay.address && el('p', {}, `Địa chỉ: ${stay.address}`),
+        stay.source && el('p', {}, `Khách đang thấy giá tham khảo theo ${stay.source}. Lưu giá mới ở dưới thì thay bằng giá của bạn.`),
+        stayPriceForm(stay),
         el('p', { className: 'nut-hang' },
           el('a', { href: `https://www.google.com/maps/search/?api=1&query=${stay.lat},${stay.lng}`, target: '_blank', rel: 'noopener noreferrer' }, 'Mở vị trí trên Google Maps'),
           el('button', { type: 'button', className: 'nut', onclick: action(() => api('POST', 'phong', {
-            name: stay.ten, area: stay.khu, place, published: false, note: 'Vị trí lấy từ dữ liệu mở, hãy hỏi lại chủ nhà.',
-          }), 'Đã thêm vào phòng nháp. Khách chưa thấy.') }, 'Thêm vào phòng nháp')));
+            name: stay.ten, area: stay.khu, place, published: false, ...(!stay.source && { price: stay.price, price_max: stay.price_max }), note: 'Vị trí lấy từ dữ liệu mở, hãy hỏi lại chủ nhà.',
+          }), 'Đã thêm vào phòng nháp. Khách chưa thấy.') }, 'Thêm vào phòng nháp')),
+      ].filter(Boolean));
     } catch (error) {
       result.replaceChildren(el('p', { className: 'loi' }, error.message));
     }
   };
   return el('section', { className: 'tra-ma' },
-    el('h2', {}, 'Tra mã Home'),
-    el('p', {}, 'Khách chỉ thấy mã và vị trí lệch 50 đến 100 m. Khách nhắn mã nào thì gõ vào đây để xem tên và vị trí thật.'),
-    el('form', { className: 'hang', onsubmit: look }, el('label', { className: 'o' }, el('span', {}, 'Mã khách nhắn'), input), el('button', { className: 'nut' }, 'Tra')),
+    el('h2', {}, 'Tra chỗ ở và nhập giá'),
+    el('p', {}, 'Khách thấy tên, ảnh, khoảng giá và vị trí. Gõ tên hoặc mã vào đây để xem số điện thoại, địa chỉ và nhập giá.'),
+    el('form', { className: 'hang', onsubmit: look }, el('label', { className: 'o' }, el('span', {}, 'Tên hoặc mã'), input), el('button', { className: 'nut' }, 'Tra')),
     result,
     homeTable());
 }
@@ -378,15 +483,32 @@ function placesPicker(done) {
   return picker;
 }
 
-// Cả bảng ghép mã với tên và vị trí thật. Điện thoại và địa chỉ có sau khi mở tệp danh sách một lần.
+// Cả bảng tên, giá và vị trí thật. Điện thoại và địa chỉ có sau khi mở tệp danh sách một lần.
 function homeTable() {
   return el('div', { className: 'bang-home' },
     el('p', { className: 'nut-hang' }, el('a', { className: 'nut', href: '/api/quan-tri/bang-home.xlsx', download: 'bang-home.xlsx' }, 'Tải bảng Home về Excel')),
-    el('p', {}, 'Bảng có mã, tên thật và vị trí thật của mọi Home. Đừng gửi bảng này cho khách.'),
+    el('p', {}, 'Bảng có tên, giá và vị trí thật của mọi Home. Đừng gửi bảng này cho khách.'),
     state.contacts === 0 && [
       el('p', {}, 'Muốn có thêm điện thoại và địa chỉ thì mở tệp danh-sach-cho-o.json, chỉ cần một lần.'),
       el('label', { className: 'tai-anh' }, 'Mở tệp danh sách', placesPicker(() => say(`Đã thêm điện thoại và địa chỉ của ${state.contacts} Home. Bạn tải lại bảng nhé.`))),
-    ]);
+    ],
+    el('label', { className: 'tai-anh' }, 'Mở tệp giá', pricesPicker()));
+}
+
+// Nhập nhiều giá một lượt từ tệp JSON: [{ name, lat, lng, price, priceMax, source }].
+function pricesPicker() {
+  const picker = el('input', { type: 'file', accept: '.json,application/json' });
+  picker.addEventListener('change', async () => {
+    try {
+      const list = JSON.parse(await picker.files[0].text().catch(() => ''));
+      const { saved } = await api('PUT', 'gia', list);
+      say(`Đã mở tệp, có giá cho ${saved} chỗ. Giá bạn tự nhập trước đó được giữ nguyên.`);
+    } catch (error) {
+      say(error instanceof SyntaxError ? 'Tệp này không phải danh sách giá.' : error.message, true);
+    }
+    draw();
+  });
+  return picker;
 }
 
 function placesTab() {

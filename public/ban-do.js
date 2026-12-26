@@ -1,4 +1,4 @@
-// Bản đồ Google. Dữ liệu trong trang chỉ có vị trí gần đúng của phòng, đã được xê dịch từ máy chủ.
+// Bản đồ Google. Dữ liệu trong trang không có địa chỉ và ghi chú riêng của phòng.
 
 const { pin, ring } = await import(`/ghim.js${new URL(import.meta.url).search}`);
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
@@ -122,7 +122,7 @@ async function overview() {
     const level = stacked.get(key) ?? 0;
     stacked.set(key, level + 1);
     const marker = new library.MarkerInteractiveElement({
-      position: { lat, lng }, title: `${room.name}, vị trí gần đúng`,
+      position: { lat, lng }, title: room.name,
       anchorTop: `${-50 - level * 105}%`,
     });
     const item = pin({ name: room.price, photo: room.photo, className: 'ghim-phong' });

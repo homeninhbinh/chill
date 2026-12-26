@@ -127,7 +127,14 @@ button, input, textarea { font: inherit; color: inherit; }
 .phong a { display: block; height: 100%; overflow: hidden; border-radius: var(--bo); background: #fff; box-shadow: 0 0 0 1px #dfe8e2, 0 8px 24px -12px rgb(12 51 47 / .25); text-decoration: none; }
 .phong-anh { position: relative; overflow: hidden; background: var(--da); }
 .phong-anh img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.phong-anh-phu { display: none; }
+.phong-luot { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.phong-luot::-webkit-scrollbar { display: none; }
+.phong-luot img { flex: 0 0 100%; scroll-snap-align: start; }
+.phong { position: relative; }
+.phong-luot-nut { position: absolute; top: .75rem; right: .75rem; display: flex; gap: .4rem; }
+.phong-luot-nut button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: rgb(255 255 255 / .92); cursor: pointer; }
+.phong-luot-nut svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: none) { .phong-luot-nut { display: none; } }
 .chua-anh { position: absolute; left: .75rem; bottom: .75rem; padding: .2rem .7rem; border-radius: 999px; background: rgb(255 255 255 / .92); font-size: .875rem; }
 .phong-chu { padding: 1.1rem 1.25rem 1.35rem; }
 .phong-ta { color: var(--xam); }
@@ -143,13 +150,10 @@ button, input, textarea { font: inherit; color: inherit; }
   .ds-phong { grid-template-columns: 1fr 1fr; row-gap: 4rem; }
   .phong-dau { grid-column: 1 / -1; }
   .phong-dau a { display: grid; grid-template-columns: 2.1fr 1fr; align-items: center; }
-  .phong-dau .phong-anh { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; height: min(56vh, 30rem); background: #fff; }
-  .phong-dau .phong-anh > img:has(+ .chua-anh) { grid-column: 1 / -1; }
+  .phong-dau .phong-anh { height: min(56vh, 30rem); }
   .phong-dau .phong-chu { padding: 1.5rem 2rem; }
-  .phong-dau .phong-anh > img { height: 100%; min-height: 0; aspect-ratio: auto; }
-  .phong-dau .phong-anh > :only-child { grid-column: 1 / -1; }
-  .phong-dau .phong-anh-phu { display: grid; grid-template-rows: 1fr 1fr; gap: 6px; min-height: 0; }
-  .phong-dau .phong-anh-phu img { height: 100%; min-height: 0; aspect-ratio: auto; }
+  .phong-dau .phong-luot, .phong-dau .phong-anh img { height: 100%; aspect-ratio: auto; }
+  .phong-dau .phong-luot-nut { right: calc(100% / 3.1 + .75rem); }
 }
 
 /* Trang phòng */
@@ -368,7 +372,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .xem-them a:hover img { transform: scale(1.04); }
 .xem-them span { position: absolute; inset: auto 0 0; padding: 4rem 1.25rem 1.1rem; background: linear-gradient(transparent, rgb(8 38 35 / .92) 62%); line-height: 1.45; }
 .xem-them b { display: block; font: 800 1.6rem/1.2 'Phudu', sans-serif; }
-@media (min-width: 46rem) { .xem-them ul { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 46rem) { .xem-them ul { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 75rem) { .xem-them ul { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 45.99rem) { .xem-them img { aspect-ratio: 16 / 9; } }
 .bang-km { max-width: 34rem; }
 .bang-km li { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-bottom: 1px solid #ccd8d3; }
@@ -381,6 +386,20 @@ button, input, textarea { font: inherit; color: inherit; }
 .cuon small { color: var(--xam); font-weight: 400; }
 .bang-cheo thead th { min-width: 5.5rem; }
 .cuon .nhom { padding-top: 1.4rem; color: var(--nuoc); font-weight: 700; }
+.cho-ds { max-width: 52rem; padding: 1rem var(--le) 4rem; }
+.cho-tim { display: grid; gap: .35rem; margin-top: 1rem; font-weight: 600; }
+.cho-tim[hidden] { display: none; }
+.cho-tim input { width: 100%; padding: .75rem .9rem; border: 1px solid #a9bbb6; border-radius: 10px; font: inherit; font-weight: 400; font-size: 1.0625rem; }
+.cho-ds details { border-bottom: 1px solid #ccd8d3; }
+.cho-ds summary { padding: 1rem 0; font-size: 1.125rem; font-weight: 600; cursor: pointer; }
+.cho-ds summary span { margin-left: .6rem; color: var(--xam); font-size: .9375rem; font-weight: 400; }
+.cho-ds .bang-km { max-width: none; padding-bottom: 1rem; }
+.cho-ds .bang-km li[hidden] { display: none; }
+.cho-ds .bang-km a { flex: 1; min-width: 0; margin: -.55rem 0; }
+.cho-ds .bang-km small { display: block; }
+.cho-ds .bang-km a:has(img) { display: flex; gap: .8rem; align-items: center; }
+.cho-ds .bang-km img { flex: none; width: 4.5rem; height: 3.4rem; border-radius: 8px; object-fit: cover; }
+.cho-ds .bang-km b { max-width: 45%; font-weight: 600; text-align: right; white-space: normal; }
 .xa-hon { max-width: 34rem; margin-top: 1.25rem; }
 .xa-hon summary { padding: .7rem 0; font-weight: 600; cursor: pointer; }
 .gan-day { padding: 0 var(--le) 1.5rem; }
@@ -644,3 +663,18 @@ button, input, textarea { font: inherit; color: inherit; }
 .nguon-ds img { flex: none; object-fit: cover; border-radius: 10px; }
 .nguon-ds b { display: block; }
 .nguon-ds span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Bản đồ dự phòng cho máy không có WebGL, xem public/ban-do-2d.js */
+.bd-ban-do > .bd-2d { isolation: isolate; background: #f3f2ec; font: 400 .75rem/1.4 'Be Vietnam Pro', sans-serif; }
+.bd-2d .maplibregl-marker { position: absolute; top: 0; left: 0; z-index: 1; }
+.bd-2d .nguon-2d.leaflet-control { max-width: 17rem; margin: 0; padding: .1rem .45rem; border-radius: 6px 0 0; background: rgb(255 255 255 / .85); color: var(--nuoc); font-size: .6875rem; text-align: right; }
+.nguon-2d summary { cursor: pointer; list-style: none; }
+.nguon-2d summary::-webkit-details-marker { display: none; }
+.bd-2d .leaflet-bar { border: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+.bd-2d .leaflet-bar a { width: 2.2rem; height: 2.2rem; line-height: 2.2rem; }
+.ten-2d { position: absolute; color: #33443f; font: 400 12px/16px 'Be Vietnam Pro', sans-serif; white-space: pre; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.ten-2d-xa { font-size: 13.5px; }
+.ten-2d-thon { color: #6b7874; font-size: 11.5px; }
+.ten-2d-cho { color: #5e2a18; }
+#bd-bao small { font-weight: 400; opacity: .75; }
+#bd-bao:has(.nut) { align-content: center; gap: .9rem; }

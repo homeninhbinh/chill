@@ -17,7 +17,7 @@ function unzip(data, wanted) {
   }
 }
 
-test('bảng Home chỉ tải được khi đã đăng nhập, có tên, toạ độ thật và liên hệ đã nạp', async (t) => {
+test('bảng Home chỉ tải được khi đã đăng nhập, có toạ độ thật, liên hệ và giá đã nhập', async (t) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'bang-home-'));
   const app = createApp({ dataDir, adminPassword: 'mat-khau-thu-nghiem' });
   await new Promise((resolve) => { app.server.listen(0, '127.0.0.1', resolve); });
@@ -43,6 +43,13 @@ test('bảng Home chỉ tải được khi đã đăng nhập, có tên, toạ �
   assert.equal(saved.saved, 1);
   assert.equal(saved.contacts, 1);
 
+  assert.equal((await call('PUT', 'gia', [])).status, 401);
+  const price = (one, body) => call('PUT', 'gia', [{ name: one.ten, lat: one.lat, lng: one.lng, ...body }], cookie);
+  assert.equal((await price(stay, { price: 900000, priceMax: 400000 })).status, 400);
+  assert.equal((await price(stay, {})).status, 400, 'không dòng nào có giá');
+  assert.equal((await (await price(stay, { price: 400000, priceMax: 900000 })).json()).saved, 1);
+  assert.equal((await fetch(`${base}/api/quan-tri/gia`, { method: 'PUT', body: '[]' })).status, 403);
+
   const file = await call('GET', 'bang-home.xlsx', undefined, cookie);
   assert.equal(file.status, 200);
   assert.equal(file.headers.get('cache-control'), 'no-store');
@@ -50,11 +57,30 @@ test('bảng Home chỉ tải được khi đã đăng nhập, có tên, toạ �
   assert.equal(sheet.match(/<row /g).length, STAYS.length + 1);
   const row = sheet.match(/<row .*?<\/row>/g).find((one) => one.includes('0900000001'));
   assert.match(row, /Home \d{3}</);
-  for (const part of [stay.ten, `${stay.lat}, ${stay.lng}`, '=1+1 &amp; &lt;ngõ&gt;']) assert.ok(row.includes(part), part);
+  for (const part of [stay.ten, `${stay.lat}, ${stay.lng}`, '=1+1 &amp; &lt;ngõ&gt;', '400.000đ', '900.000đ']) assert.ok(row.includes(part), part);
   assert.doesNotMatch(sheet, /<f>/, 'không ô nào là công thức');
 
   const { ma } = app.store.adminStay(/Home (\d+)/.exec(row)[1]);
   assert.equal(app.store.adminStay(ma).phone, '0900000001');
   const guest = await (await fetch(`${base}/api/cho-o`)).text();
-  assert.ok(!guest.includes('0900000001') && !guest.includes(stay.ten));
+  assert.doesNotMatch(guest, /0900000001|ngõ/);
+  assert.ok(!guest.includes(String(stay.lat)) || !guest.includes(String(stay.lng)));
+  const seen = () => app.store.publicStays().find((one) => one.ma === ma);
+  assert.deepEqual([seen().ten, seen().gia, seen().giaDen], [stay.ten, 400000, 900000]);
+  const list = await (await fetch(`${base}/cho-o`)).text();
+  assert.match(list, /<b>từ 400\.000đ đến 900\.000đ<\/b>/);
+  assert.equal(list.match(/<b>Hỏi giá<\/b>/g).length, STAYS.length - 1);
+  assert.doesNotMatch(list, /0900000001/);
+
+  const other = STAYS[5];
+  await price(other, { price: 490457, source: 'Google Maps, 26/12/2026' });
+  await price(stay, { price: 100000, source: 'Google Maps, 26/12/2026' });
+  const shown = app.store.publicStays().find((one) => one.ten === other.ten);
+  assert.deepEqual([shown.gia, shown.nguonGia], [490000, 'Google Maps, 26/12/2026'], 'giá tham khảo được làm tròn');
+  assert.match(await (await fetch(`${base}/cho-o`)).text(), /<b>khoảng 490\.000đ<\/b>[^]*giá tham khảo một đêm, xem trên Google Maps, 26\/12\/2026/);
+  assert.equal(seen().gia, 400000, 'giá chủ web tự nhập không bị tệp ghi đè');
+
+  assert.equal((await call('PUT', `cho-o/${ma}/gia`, { price: '', price_max: '' }, cookie)).status, 200);
+  assert.equal(seen().gia, null);
+  assert.equal((await call('PUT', 'cho-o/999999/gia', { price: 1 }, cookie)).status, 404);
 });

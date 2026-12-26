@@ -11,7 +11,7 @@ const HIDDEN = {
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
 const SHOWN = { ...HIDDEN, name: 'Nhà Trọ Ông Sáu', place: '20.22621, 105.93313', note: 'Ghi chú kín' };
-const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư', 'Bà Tư', 'Ông Sáu', 'ba-tu'];
+const SECRETS = ['Bí Mật', 'Riêng Tư'];
 const photo = readFileSync(new URL('../scripts/mau/room-deluxe-nho.webp', import.meta.url));
 
 let dir;
@@ -48,7 +48,7 @@ after(() => {
 
 const roomUrl = (id) => app.store.publicRoom(id).url;
 
-test('phòng không lộ toạ độ, địa chỉ hay ghi chú ở bất kỳ trang nào', async () => {
+test('phòng không lộ địa chỉ hay ghi chú ở bất kỳ trang nào', async () => {
   const url = roomUrl(ids.hidden);
   const paths = ['/', '/?gan=tam-coc', url, `${url}?diem=tam-coc&diem=trang-an`,
     `/?diem=tam-coc&diem=hoa-lu&ngay=2`, `/ban-do?phong=${ids.hidden}`,
@@ -58,7 +58,7 @@ test('phòng không lộ toạ độ, địa chỉ hay ghi chú ở bất kỳ t
     const seen = JSON.stringify([...response.headers]) + await response.text();
     for (const secret of SECRETS) assert.ok(!seen.includes(secret), `${path} lộ "${secret}"`);
   }
-  assert.ok(!JSON.stringify(app.store.publicRoom(ids.hidden)).match(/20\.24613|105\.92427|Bí Mật|Riêng Tư/));
+  assert.ok(!JSON.stringify(app.store.publicRoom(ids.hidden)).match(/Bí Mật|Riêng Tư/));
 });
 
 test('sửa phòng mà giữ vị trí thì chấm khách thấy không nhảy chỗ', () => {
@@ -68,24 +68,30 @@ test('sửa phòng mà giữ vị trí thì chấm khách thấy không nhảy c
   app.store.updateRoom(ids.hidden, HIDDEN);
 });
 
-test('mọi phòng đều chỉ hiện khu vực, kể cả khi dữ liệu gửi lên đòi hiện vị trí', async () => {
-  const id = app.store.createRoom({ ...SHOWN, exact: true });
+test('phòng hiện đúng vị trí, còn địa chỉ và ghi chú thì không', async () => {
+  const id = app.store.createRoom(SHOWN);
   for (const room of [ids.hidden, ids.shown, id]) {
     const page = await (await get(roomUrl(room))).text();
     assert.ok(!page.includes('google.com/maps'));
-    assert.ok(page.includes('Nhắn Zalo để nhận địa chỉ chính xác'));
-    assert.doesNotMatch(page, /20\.22621|105\.93313|Bí Mật|Ghi chú kín/);
+    assert.ok(page.includes('Nhắn Zalo để hỏi phòng và đường vào'));
+    assert.doesNotMatch(page, /Bí Mật|Ghi chú kín/);
   }
+  assert.deepEqual(app.store.publicRoom(id).place, { lat: 20.22621, lng: 105.93313, radius: 0 });
   app.store.deleteRoom(id);
 });
 
-test('mọi phòng có mã Home riêng, mã không đổi và không cấp lại', async () => {
+test('phòng hiện tên thật kèm mã Home riêng, mã không đổi và không cấp lại', async () => {
   const [hidden, shown] = [ids.hidden, ids.shown].map((id) => app.store.publicRoom(id));
-  assert.match(hidden.name, /^Home \d{3,}$/);
-  assert.notEqual(hidden.name, shown.name);
-  assert.equal(hidden.url, `/phong/${ids.hidden}/${hidden.name.toLowerCase().replace(' ', '-')}`);
+  assert.equal(hidden.name, 'Nhà Của Bà Tư');
+  assert.match(hidden.home, /^Home \d{3,}$/);
+  assert.notEqual(hidden.home, shown.home);
+  assert.equal(hidden.url, `/phong/${ids.hidden}/nha-cua-ba-tu`);
+  const page = await (await get(hidden.url)).text();
+  assert.match(page, /<h1>Nhà Của Bà Tư<\/h1>/);
+  assert.ok(page.includes(`Mình muốn hỏi Nhà Của Bà Tư (${hidden.home})`));
+  assert.equal((await get(`/phong/${ids.hidden}/home-001`)).headers.get('location'), hidden.url, 'đường dẫn cũ vẫn mở được');
   app.store.updateRoom(ids.hidden, { ...HIDDEN, name: 'Tên Mới Hẳn' });
-  assert.equal(app.store.publicRoom(ids.hidden).name, hidden.name);
+  assert.equal(app.store.publicRoom(ids.hidden).home, hidden.home);
   app.store.updateRoom(ids.hidden, HIDDEN);
 
   const first = app.store.createRoom(HIDDEN);
@@ -110,13 +116,6 @@ test('Home nhiều loại phòng hiện khoảng giá và tên loại, tin soạ
   app.store.deleteRoom(id);
 
   assert.equal((await admin('POST', 'phong', { ...HIDDEN, price: 500000, price_max: 400000 })).status, 400);
-  assert.equal((await admin('POST', 'phong', { ...HIDDEN, types: 'Phòng của Bà Tư, nhà của bà tư' })).status, 400);
-});
-
-test('không cho lưu khi phần khách đọc được có tên thật', async () => {
-  const response = await admin('POST', 'phong', { ...HIDDEN, description: 'Đến nhà của bà Tư chơi nhé.' });
-  assert.equal(response.status, 400);
-  assert.match((await response.json()).error, /Tên thật/);
 });
 
 test('không cho đăng phòng khi mô tả có địa chỉ', async () => {
@@ -232,7 +231,7 @@ test('khung hỏi phòng có ô giờ đến không bắt buộc', async () => {
 test('lịch theo giờ đến, giờ về và thứ tự khách tự xếp', async () => {
   const query = 'xep=tam-coc,hang-mua.trang-an&ngay=2&den=14&ve=16';
   const page = await (await get(`${roomUrl(ids.shown)}?${query}`)).text();
-  assert.match(page, /Tới Home \d+, nhận phòng/);
+  assert.match(page, /Tới Nhà Trọ Ông Sáu, nhận phòng/);
   assert.match(page, /lên đường lúc 16:00/);
   assert.match(page, /Để web xếp lại/);
   assert.match(page, /Ngày 1: 14:00 tới nơi, \d+:\d\d Tam Cốc, \d+:\d\d Hang Múa\./);
@@ -246,4 +245,32 @@ test('lịch theo giờ đến, giờ về và thứ tự khách tự xếp', as
     assert.equal(map.order, 'tam-coc', bad);
     assert.doesNotMatch(days, /Để web xếp lại|lên đường lúc/);
   }
+});
+
+test('thẻ phòng cho vuốt tối đa 5 ảnh, che biển hiệu thì ảnh cũ mất hẳn', async () => {
+  const id = (await (await admin('POST', 'phong', { ...SHOWN, name: 'Nhà Nhiều Ảnh', price_max: 900000, guests: 30 })).json()).id;
+  const added = [];
+  for (let i = 0; i < 6; i++) added.push((await (await admin('POST', `phong/${id}/anh`, photo)).json()).id);
+  await admin('PUT', `anh/${added[0]}/nho`, photo);
+  const page = await (await get('/?diem=tam-coc&ngay=1')).text();
+  const card = page.split('<li class="phong').slice(1).find((one) => one.includes(roomUrl(id))).split('</li>')[0];
+  assert.equal(card.match(/<img /g).length, 5);
+  assert.match(card, /một phòng một đêm/);
+  assert.match(card, /Cả Home ở được tối đa 30 khách/);
+
+  const [before] = app.store.publicRoom(id).photos;
+  assert.equal((await get(`/api/quan-tri/anh/${added[0]}`, { method: 'PUT', headers: { 'X-Quan-Tri': '1' }, body: photo })).status, 401);
+  assert.equal((await admin('PUT', `anh/${added[0]}`, photo)).status, 200);
+  const [now] = app.store.publicRoom(id).photos;
+  assert.notEqual(now.file, before.file);
+  assert.equal(now.small, null);
+  for (const file of [before.file, before.small]) assert.equal((await get(`/anh/${file}`)).status, 404);
+  await admin('DELETE', `phong/${id}`);
+});
+
+test('nhắc khi một ngày có hai tuyến thuyền', async () => {
+  const lich = async (query) => (await (await get(`/api/chuyen-di?${query}`)).json()).days;
+  assert.match(await lich('diem=trang-an&diem=tam-coc&ngay=1'), /đều đi thuyền, cộng lại khoảng 5 giờ/);
+  assert.doesNotMatch(await lich('diem=trang-an&diem=tam-coc&ngay=2'), /đều đi thuyền/);
+  assert.doesNotMatch(await (await get('/')).text(), /đều đi thuyền/, 'chuyến gợi ý sẵn chỉ có một tuyến thuyền');
 });
