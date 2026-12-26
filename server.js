@@ -12,7 +12,7 @@ import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/go
 import { ImageError } from './lib/images.js';
 import { InputError, openStore } from './lib/store.js';
 import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
-import { guidePage, guidePages, sightPage, tripPage } from './lib/trang.js';
+import { creditsPage, guidePage, guidePages, sightPage, tripPage } from './lib/trang.js';
 import { adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
@@ -356,6 +356,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     }
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
     if (path === '/cam-nang') return sendHtml(req, res, 200, guidePage({ ...page(), sights: store.sights() }));
+    if (path === '/nguon-anh') return sendHtml(req, res, 200, creditsPage({ ...page(), sights: store.sights() }));
     if (path === '/lich-trinh') return sendHtml(req, res, 200, tripPage({ ...page(), sights: store.sights() }));
     if (path.startsWith('/di-choi/')) {
       const sights = store.sights();
