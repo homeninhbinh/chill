@@ -171,10 +171,10 @@ test('trang chủ xếp chuyến theo điểm khách chọn, bỏ qua mã sai', 
   assert.match(page, /value="hoa-lu" checked/);
   assert.doesNotMatch(page, /value="tam-coc" checked/);
   assert.match(page, /Ngày 2/);
-  assert.match(page, /2 điểm, 2 ngày/);
+  assert.match(page, />2 chỗ<[^]*>2 ngày, /);
   const every = app.store.sights().map((sight) => `diem=${sight.id}`).join('&');
   const longest = await (await get(`/?${every}&ngay=3`)).text();
-  assert.match(longest, /8 điểm, 3 ngày/, 'máy chủ không xếp quá 8 điểm');
+  assert.match(longest, />8 chỗ<[^]*>3 ngày, /, 'máy chủ không xếp quá 8 điểm');
   assert.match(longest, /nhiều nhất 8 điểm/);
   assert.match(await (await get('/?gan=bich-dong')).text(), /value="bich-dong" checked/);
   assert.match(await (await get('/')).text(), /value="trang-an" checked/, 'khách mới thấy ngay một chuyến gợi ý');

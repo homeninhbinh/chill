@@ -13,7 +13,7 @@ import { ImageError } from './lib/images.js';
 import { InputError, openStore } from './lib/store.js';
 import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
 import { guidePage, guidePages, sightPage, tripPage } from './lib/trang.js';
-import { adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSummary } from './lib/views.js';
+import { adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
 const MAX_IMAGE = 15 * 1024 * 1024;
@@ -206,6 +206,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       map: tripForMap(trip),
       days: tripDays(view).toString(),
       summary: tripSummary(trip),
+      steps: tripSteps(trip),
       ...(only ? { message: tripMessage({ ...view, room: rooms[0] }) } : { rooms: tripRooms(view).toString() }),
     });
   }
@@ -325,7 +326,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path === '/') {
       const rooms = store.publicRooms();
       const sights = store.sights();
-      return sendPlanner(req, res, homePage({ ...page(), rooms, sights, trip: readTrip(url.searchParams, { rooms, sights }) }));
+      return sendPlanner(req, res, homePage({ ...page(), rooms, sights, asked: ['ngay', 'diem'].some((key) => url.searchParams.has(key)), trip: readTrip(url.searchParams, { rooms, sights }) }));
     }
     const room = /^\/phong\/([a-f0-9]{10})(?:\/([a-z0-9-]+))?$/.exec(path);
     if (room) return showRoom(req, res, url, room);

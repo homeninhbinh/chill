@@ -198,6 +198,11 @@ addEventListener('keydown', (event) => {
   else if (full) fullButton.click();
 });
 
+// Nảy nhẹ chỗ vừa đổi để khách thấy web đã nhận lựa chọn.
+function flash(node) {
+  if (!reducedMotion) node.animate({ transform: ['scale(1)', 'scale(1.22)', 'scale(1)'] }, { duration: 320, easing: 'ease-out' });
+}
+
 // Đổi lựa chọn: hỏi máy chủ, rồi thay các phần liên quan trong trang.
 let request = null;
 async function update() {
@@ -219,6 +224,12 @@ async function update() {
     const rooms = document.querySelector('[data-o-dau]');
     if (rooms) rooms.innerHTML = next.rooms;
     for (const summary of document.querySelectorAll('[data-tom-tat]')) summary.textContent = next.summary;
+    for (const note of document.querySelectorAll('[data-buoc-tin]')) {
+      const text = next.steps[note.dataset.buocTin];
+      if (note.textContent === text) continue;
+      note.textContent = text;
+      flash(note);
+    }
     document.dispatchEvent(new CustomEvent('chuyen-doi', { detail: { message: next.message } }));
     history.replaceState(null, '', `?${address}`);
     trip = next.map;
@@ -242,8 +253,60 @@ function limitPicks() {
   form.querySelector('[data-du]').hidden = !enough;
 }
 
+// Chuyến mẫu và nút bỏ chọn: đổi các ô rồi xếp lại, không tải lại trang.
+const sampleLinks = [...form.querySelectorAll('[data-mau]')];
+const clearButton = form.querySelector('[data-bo-het]');
+const picks = () => new FormData(form).getAll('diem');
+function markSample() {
+  const now = picks();
+  const day = new FormData(form).get('ngay');
+  for (const link of sampleLinks) {
+    const { searchParams } = new URL(link.href);
+    const ids = searchParams.getAll('diem');
+    const same = searchParams.get('ngay') === day && ids.length === now.length && ids.every((id) => now.includes(id));
+    if (same) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  }
+  clearButton.hidden = now.length === 0;
+}
+function choose(ids, day) {
+  for (const input of form.querySelectorAll('[name=diem]')) input.checked = ids.includes(input.value);
+  if (day) form.querySelector(`[name=ngay][value="${day}"]`).checked = true;
+  picked = null;
+  form.dispatchEvent(new Event('change'));
+}
+for (const link of sampleLinks) link.addEventListener('click', (event) => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  if (flight) stopFlight();
+  const { searchParams } = new URL(link.href);
+  choose(searchParams.getAll('diem'), searchParams.get('ngay'));
+});
+clearButton.addEventListener('click', () => {
+  choose([]);
+  sampleLinks[0].focus();
+});
+
+// Thanh 3 bước: tô đậm phần khách đang xem.
+const stepLinks = [...document.querySelectorAll('[data-buoc] a')];
+if (stepLinks.length) {
+  const parts = [form, section.querySelector('[data-lich]'), document.querySelector('[data-o-dau]')];
+  const watch = new IntersectionObserver((entries) => {
+    const seen = entries.find(({ isIntersecting }) => isIntersecting);
+    if (!seen) return;
+    const now = parts.indexOf(seen.target);
+    stepLinks.forEach((link, i) => {
+      if (i % parts.length === now) link.setAttribute('aria-current', 'step');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-60% 0px -39%' });
+  for (const part of parts) watch.observe(part);
+}
+
 form.classList.add('tu-xep');
 limitPicks();
+markSample();
+form.addEventListener('change', markSample);
 form.addEventListener('change', limitPicks);
 form.addEventListener('change', update);
 form.addEventListener('submit', (event) => { event.preventDefault(); update(); });
