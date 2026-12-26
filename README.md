@@ -60,7 +60,7 @@ Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên x
 - `lib/duong-di.js` tìm đường xe máy trên lưới đường `lib/luoi-duong.json.gz`, chạy ngay trên máy chủ và không gọi dịch vụ ngoài. Số phút là ước tính theo loại đường. Khi có khoá Google, lưới này tắt.
 - `lib/chuyen-di.js` chia điểm vào từng ngày sao cho chạy xe ít nhất, rồi xếp phòng theo tổng thời gian chạy xe.
 - `lib/diem-choi.js` giữ giá vé, giờ mở cửa và nguồn của chúng.
-- API chỉ nhận mã phòng và mã điểm. Đường tính từ vị trí đã làm tròn, không từ vị trí thật.
+- API chỉ nhận mã phòng và mã điểm. Đường tính từ vị trí đã xê dịch, không từ vị trí thật.
 
 ### Mã Home
 
@@ -157,9 +157,10 @@ Không chạy `docker compose down -v`, vì `-v` xoá volume chứa toàn bộ d
 
 Mọi chỗ ở trên web chỉ hiện khu vực gần đúng và không có chỉ đường tới nơi. Khách nhắn Zalo, chốt xong thì bạn tự gửi vị trí.
 
-- `publicPlace` trong `lib/geo.js` làm tròn vị trí theo ô lưới cố định. Vị trí thật luôn cách điểm làm tròn dưới 400 m.
+- `publicPlace` trong `lib/geo.js` đặt chấm lệch 50 đến 100 m so với chỗ thật, luôn ở trên đất. Độ lệch là số ngẫu nhiên lưu trong cơ sở dữ liệu, mỗi Home một số và không đổi. Ở nơi thưa nhà, khách vẫn có thể đoán ra chỗ thật.
+- `lib/cho-dat.bin.gz` đánh dấu nước, đất và nhà cửa, tạo bằng `scripts/ban-do-nen/ve-cho-dat.py`.
 - Các chỗ ở khác được rải đều quanh tâm ô lưới (`lib/cho-o.js`), nên từ chấm trên bản đồ không suy ra được chỗ thật.
-- Mọi khoảng cách và lịch trình đều tính từ điểm làm tròn.
+- Mọi khoảng cách và lịch trình đều tính từ điểm đã xê dịch.
 - `toPublic` trong `lib/store.js` là nơi duy nhất tạo dữ liệu cho khách, và chỉ liệt kê trường được phép. Toạ độ thật, địa chỉ và ghi chú riêng không đi qua đây.
 - Ảnh tải lên bị xoá GPS và thông tin máy ảnh. Web không nhận ra được biển hiệu hay số nhà trong ảnh, nên bạn cần tự kiểm tra.
 
@@ -170,7 +171,7 @@ Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và to�
 | Tệp | Nội dung |
 | --- | --- |
 | `server.js` | Đường dẫn, API quản trị, tiêu đề bảo mật CSP |
-| `lib/geo.js` | Điểm du lịch, khoảng cách, làm tròn vị trí, xếp lịch |
+| `lib/geo.js` | Điểm du lịch, khoảng cách, xê dịch vị trí, xếp lịch |
 | `lib/store.js` | SQLite, tệp ảnh, dữ liệu cho khách xem |
 | `lib/images.js` | Kiểm tra ảnh và xoá thông tin ẩn |
 | `lib/views.js`, `lib/html.js` | HTML |

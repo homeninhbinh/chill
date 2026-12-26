@@ -37,7 +37,7 @@ export function pin({ name, label, photo, icon, className = '' }) {
   };
 }
 
-// Điểm trên vòng tròn quanh vị trí đã làm tròn.
+// Điểm trên vòng tròn quanh vị trí đã xê dịch.
 export function ring({ lat, lng, radius }) {
   const north = radius / 111320;
   const east = north / Math.cos(lat * Math.PI / 180);

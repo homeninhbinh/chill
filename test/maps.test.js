@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { DAILY_LIMITS, googleDay } from '../lib/google.js';
-import { STAYS, STAY_RADIUS_M, homeName, publicStays } from '../lib/cho-o.js';
-import { distanceKm, publicPlace } from '../lib/geo.js';
+import { STAYS, homeName } from '../lib/cho-o.js';
+import { groundAt } from '../lib/cho-dat.js';
+import { distanceKm } from '../lib/geo.js';
 import { createApp } from '../server.js';
 
 const GOOGLE = { browserKey: 'KHOA-TRINH-DUYET', mapId: 'MA-BAN-DO', routesKey: 'KHOA-MAY-CHU' };
@@ -66,9 +67,10 @@ test('trang bản đồ không lộ vị trí thật, địa chỉ, ghi chú hay
   assert.match(page, /Nhắn Zalo để nhận địa chỉ chính xác/);
 });
 
-test('gửi cho Google vị trí đã làm tròn của phòng giấu vị trí', async () => {
+test('gửi cho Google vị trí đã xê dịch của phòng giấu vị trí', async () => {
+  const { place } = app.store.publicRoom(ids.hidden);
   const route = await (await get(`/api/duong-di?phong=${ids.hidden}&diem=tam-coc`)).json();
-  assert.deepEqual(calls[0].body.origin.location.latLng, { latitude: 20.245, longitude: 105.925 });
+  assert.deepEqual(calls[0].body.origin.location.latLng, { latitude: place.lat, longitude: place.lng });
   assert.equal(calls[0].body.travelMode, 'TWO_WHEELER');
   assert.equal(calls[0].headers['X-Goog-Api-Key'], 'KHOA-MAY-CHU');
   assert.deepEqual([route.mode, route.meters, route.minutes], ['xe-may', 2345, 10]);
@@ -176,13 +178,13 @@ test('chỗ ở khác chỉ ra ngoài với mã, loại, khu và vị trí gần
   for (const stay of shown) {
     const real = STAYS.find((item) => item.ma === app.store.db.prepare('SELECT stay FROM codes WHERE code = ?').get(stay.ma).stay);
     codes.set(real.ma, stay.ma);
-    assert.deepEqual(Object.keys(stay), ['ma', 'loai', 'khu', 'lat', 'lng']);
+    assert.deepEqual(Object.keys(stay), ['ma', 'loai', 'khu', 'lat', 'lng', 'radius']);
     if (real.ten !== real.loai) assert.ok(!text.includes(real.ten), real.ten);
-    assert.ok(distanceKm(stay, real) * 1000 < STAY_RADIUS_M, 'vòng tròn chứa chỗ thật');
+    assert.ok(distanceKm(stay, real) * 1000 < stay.radius + 1, 'vòng tròn chứa chỗ thật');
+    assert.ok(distanceKm(stay, real) * 1000 > 49, 'chấm không nằm ở chỗ thật');
+    assert.notEqual(groundAt(stay), 0, `Home ${stay.ma} nằm dưới nước`);
   }
   assert.ok(shown.filter((stay) => codes.get(stay.ma) === stay.ma).length < 50, 'mã không theo thứ tự trong tệp công khai');
-  // Dời mọi chỗ thật về tâm ô lưới của nó mà dữ liệu cho khách không đổi, nên không suy ngược được.
-  assert.deepEqual(publicStays(STAYS.map((stay) => ({ ...stay, ...publicPlace(stay) })), codes), shown);
 
   // Đăng một chỗ thành phòng thì giữ mã, và chấm của nó nhường cho phòng.
   const [real] = STAYS;

@@ -1,4 +1,4 @@
-// Bản đồ Google. Dữ liệu trong trang chỉ có vị trí gần đúng của phòng, đã được làm tròn từ máy chủ.
+// Bản đồ Google. Dữ liệu trong trang chỉ có vị trí gần đúng của phòng, đã được xê dịch từ máy chủ.
 
 const { pin, ring } = await import(`/ghim.js${new URL(import.meta.url).search}`);
 const data = JSON.parse(document.getElementById('du-lieu').textContent);

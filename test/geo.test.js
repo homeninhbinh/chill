@@ -1,20 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HIDDEN_RADIUS_M, SIGHTS, distanceKm, parsePlace, publicPlace } from '../lib/geo.js';
+import { groundAt } from '../lib/cho-dat.js';
+import { SIGHTS, distanceKm, parsePlace, publicPlace } from '../lib/geo.js';
 
-test('vị trí thật luôn nằm trong vòng tròn quanh phòng', () => {
-  for (let lat = 20.15; lat < 20.4; lat += 0.00071) {
+test('chấm khách thấy cách chỗ thật 50 đến 100 m, không ở dưới nước, và không đổi', () => {
+  for (let lat = 20.15; lat < 20.4; lat += 0.0071) {
     for (let lng = 105.8; lng < 106; lng += 0.0037) {
-      const shown = publicPlace({ lat, lng });
-      assert.ok(distanceKm({ lat, lng }, shown) * 1000 < HIDDEN_RADIUS_M);
+      for (const seed of [0, 7, 2 ** 39 + 1]) {
+        const shown = publicPlace({ lat, lng }, seed);
+        const away = distanceKm({ lat, lng }, shown) * 1000;
+        assert.ok(away > 49 && away < shown.radius + 1, `${lat}, ${lng}: ${away} m`);
+        assert.notEqual(groundAt(shown), 0);
+        assert.deepEqual(publicPlace({ lat, lng }, seed), shown);
+      }
     }
   }
 });
 
-test('hai phòng trong cùng ô lưới có vị trí công khai giống hệt nhau', () => {
-  const a = publicPlace({ lat: 20.2461, lng: 105.9242 });
-  const b = publicPlace({ lat: 20.2439, lng: 105.9258 });
-  assert.deepEqual(a, b);
+test('biết chấm và mã nguồn vẫn không biết hướng lệch', () => {
+  const place = { lat: 20.24613, lng: 105.92427 };
+  const spots = new Set(Array.from({ length: 200 }, (_, seed) => JSON.stringify(publicPlace(place, seed))));
+  assert.ok(spots.size > 10);
 });
 
 test('đọc toạ độ và đường dẫn Google Maps', () => {

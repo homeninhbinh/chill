@@ -61,10 +61,10 @@ test('phòng không lộ toạ độ, địa chỉ hay ghi chú ở bất kỳ t
   assert.ok(!JSON.stringify(app.store.publicRoom(ids.hidden)).match(/20\.24613|105\.92427|Bí Mật|Riêng Tư/));
 });
 
-test('khoảng cách của phòng tính từ vị trí đã làm tròn', () => {
-  const before = app.store.publicRoom(ids.hidden).sights.map((sight) => sight.km);
-  app.store.updateRoom(ids.hidden, { ...HIDDEN, place: '20.24401, 105.92601' });
-  assert.deepEqual(app.store.publicRoom(ids.hidden).sights.map((sight) => sight.km), before);
+test('sửa phòng mà giữ vị trí thì chấm khách thấy không nhảy chỗ', () => {
+  const before = app.store.publicRoom(ids.hidden).place;
+  app.store.updateRoom(ids.hidden, { ...HIDDEN, price: 700000 });
+  assert.deepEqual(app.store.publicRoom(ids.hidden).place, before);
   app.store.updateRoom(ids.hidden, HIDDEN);
 });
 

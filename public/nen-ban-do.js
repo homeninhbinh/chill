@@ -122,7 +122,7 @@ export function setRelief(map, on, { move = true } = {}) {
   if (move) map[reducedMotion ? 'jumpTo' : 'easeTo']({ pitch: on ? 55 : 0, bearing: on ? -15 : 0, duration: 700 });
 }
 
-// Khu vực quanh một chỗ ở. Tâm đã được làm tròn từ máy chủ.
+// Khu vực quanh một chỗ ở. Tâm đã được xê dịch từ máy chủ.
 export function showArea(map, place) {
   map.getSource('vung').setData(collection(place ? [feature('Polygon', [ring(place).map(lngLat)])] : []));
 }

@@ -1,5 +1,5 @@
 // Trang bản đồ kín màn hình: phòng của web, điểm du lịch và các chỗ ở khác.
-// Dữ liệu trong trang chỉ có vị trí gần đúng của chỗ ở, đã được làm tròn từ máy chủ.
+// Dữ liệu trong trang chỉ có vị trí gần đúng của chỗ ở, đã được xê dịch từ máy chủ.
 
 const VERSION = new URL(import.meta.url).search;
 const [{ pin, ring }, { sendToZalo }, { dragSheet }, {
@@ -122,7 +122,7 @@ function bring(point, zoom = 0) {
   });
 }
 
-const placeOf = ({ kind, item }) => (kind === 'phong' ? item.place : { ...item, radius: data.stayRadius });
+const placeOf = ({ kind, item }) => (kind === 'phong' ? item.place : item);
 
 function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
   const before = selected;
