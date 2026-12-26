@@ -1,0 +1,86 @@
+.qt { font-size: 1rem; }
+.qt main { max-width: 56rem; margin: 0 auto; padding: 1rem 1rem 5rem; }
+.qt h1 { font-size: 2.2rem; margin: 1rem 0; }
+.qt h2 { font-size: 1.4rem; }
+body.qt { background: #f3f6f4; }
+.qt nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid #ccd8d3; }
+.qt nav button, .qt .ve { padding: .5rem 0; border: 0; background: none; cursor: pointer; text-decoration: underline; text-decoration-color: #9dbdb6; text-underline-offset: .3em; }
+.qt nav [aria-current] { font-weight: 600; text-decoration-color: var(--lua); text-decoration-thickness: 4px; }
+.qt nav a { margin-left: auto; }
+#bao { position: sticky; top: .5rem; z-index: 2; margin-top: .75rem; padding: .7rem 1rem; border-radius: 10px; background: #cfe8dc; }
+#bao:empty { display: none; }
+#bao.loi { background: #ffd9d2; }
+.dau-muc, .hang, .nut-hang { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.dau-muc { justify-content: space-between; }
+.hang > * { flex: 1 1 14rem; }
+.hang { align-items: start; }
+.qt form { display: grid; gap: 1.25rem; margin: 1.5rem 0; }
+.qt form > button, .qt .nut-hang > * { justify-self: start; }
+.o > span { display: flex; gap: .75rem; font-weight: 600; }
+.o em { font-style: normal; font-weight: 400; color: var(--xam); }
+.o input, .o textarea, .o select { display: block; width: 100%; margin-top: .3rem; padding: .65rem .8rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; }
+.o select { font: inherit; }
+.o small { display: block; margin-top: .3rem; color: var(--xam); font-size: .875rem; }
+.qt fieldset { display: grid; gap: 1rem; margin: 0; padding: 1.25rem; border: 1px solid #a9bbb6; border-radius: var(--bo); }
+.qt legend { padding: 0 .4rem; font-weight: 600; }
+.chon { display: flex; gap: .75rem; align-items: start; cursor: pointer; }
+.chon input { flex: none; width: 1.25rem; height: 1.25rem; margin: .2rem 0 0; accent-color: var(--ngoc); }
+.chon b { display: block; font-weight: 600; }
+.qt form > button:not(.nut), .phu, .qt .luoi button, .xoa, .tai-anh { padding: .5rem .9rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; cursor: pointer; }
+.xoa { color: #a3260f; }
+.tai-anh { position: relative; display: inline-block; font-weight: 600; }
+.tai-anh input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.tai-anh:focus-within { outline: 3px solid var(--ngoc); outline-offset: 3px; }
+.luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1rem; margin: 1rem 0; }
+.luoi li { display: grid; gap: .4rem; align-content: start; }
+.luoi img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+.che-anh { width: min(60rem, 100vw - 1.5rem); max-width: none; max-height: 96dvh; padding: 1rem; border: 0; border-radius: 14px; }
+.che-anh::backdrop { background: rgb(12 51 47 / .7); }
+.che-anh canvas { display: block; max-width: 100%; max-height: 62dvh; margin: .8rem auto; border-radius: 8px; touch-action: none; cursor: crosshair; }
+.che-anh .phu { padding: .5rem .9rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; cursor: pointer; }
+.luoi b { padding: .5rem 0; font-weight: 600; }
+.ds button { display: flex; align-items: center; gap: 1rem; width: 100%; padding: .75rem 0; border: 0; border-bottom: 1px solid #ccd8d3; background: none; text-align: left; cursor: pointer; }
+.ds b { display: block; font-weight: 600; }
+.ds img, .o-trong { flex: none; width: 5.5rem; height: 4.1rem; object-fit: cover; border-radius: 8px; background: var(--da); }
+.ds-diem li { display: grid; grid-template-columns: 5.5rem 1fr; gap: 1.25rem; padding: 1.5rem 0; border-bottom: 1px solid #ccd8d3; }
+.ds-diem form { margin: .75rem 0; gap: .6rem; }
+.can-xem { margin-top: .4rem; padding: .4rem .7rem; border-radius: 8px; background: #fbe9b0; }
+.dang-nhap { max-width: 24rem; margin: 12vh auto 0; }
+.qt p + .tai-anh { margin-top: 1rem; }
+.tra-ma { margin-bottom: 2.5rem; }
+.bang-home { margin-top: 1.5rem; }
+.bang-home .nut-hang { margin-bottom: .6rem; }
+.loc-cho { margin: 1.5rem 0 .75rem; }
+.ds-cho li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #ccd8d3; }
+.ds-cho li > a { flex: none; }
+.them-cho { position: sticky; bottom: 0; padding: .75rem 0; background: var(--suong); }
+
+.chon-nhanh { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.chon-nhanh button { min-height: 2.75rem; padding: .4rem .9rem; border: 1px solid #8fa59f; border-radius: 999px; background: #fff; cursor: pointer; }
+.chon-nhanh [aria-pressed='true'] { border-color: var(--nuoc); background: #ffe58a; }
+
+@media (max-width: 46rem) {
+  .qt main { padding-top: 0; }
+  .qt h1 { font-size: 1.8rem; }
+  .qt nav { flex-wrap: nowrap; gap: 1.4rem; margin: 0 -1rem; padding: 0 1rem; overflow-x: auto; scrollbar-width: none; }
+  .qt nav > * { flex: none; }
+  .qt nav button, .qt nav a { min-height: 3rem; align-content: center; }
+  .qt nav a { margin-left: 0; }
+  .hang { display: grid; gap: 1.25rem; }
+  .qt fieldset { padding: 1rem; }
+  .qt button, .tai-anh { min-height: 2.75rem; }
+  .tai-anh { display: grid; place-items: center; width: 100%; border: 2px dashed #8fa59f; min-height: 4rem; }
+  .luoi { grid-template-columns: 1fr 1fr; gap: .8rem; }
+  .luu { position: sticky; bottom: 0; z-index: 1; margin: 0 -1rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #ccd8d3; }
+  .luu .nut { flex: 1; }
+  .ds-diem li { grid-template-columns: 1fr; gap: .8rem; }
+  .ds-diem li > img, .ds-diem li > .o-trong { width: 100%; height: 9rem; }
+  .ds-diem li > .o-trong { display: none; }
+}
+.tra-ds button { width: 100%; padding: .7rem 0; border: 0; border-bottom: 1px solid #ccd8d3; background: none; font: inherit; text-align: left; cursor: pointer; }
+.ds-chon { margin: 0; padding: 0; list-style: none; }
+.ds-chon label { display: flex; align-items: center; gap: .75rem; min-height: 4.25rem; padding: .5rem 0; border-bottom: 1px solid #ccd8d3; cursor: pointer; }
+.ds-chon img { flex: none; border-radius: 6px; object-fit: cover; }
+.ds-chon span { flex: 1; min-width: 0; }
+.ds-chon b { display: block; font-weight: 600; }
+.ds-chon input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--ngoc); }

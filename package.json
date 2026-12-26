@@ -1,0 +1,13 @@
+{
+  "name": "web-phong-ninh-binh",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "mau": "node scripts/seed-sample.js",
+    "saoluu": "node scripts/backup.js"
+  }
+}
