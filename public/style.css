@@ -482,7 +482,7 @@ button, input, textarea { font: inherit; color: inherit; }
 /* Tin nhắn có đường link dài: không cho nó đẩy rộng cả trang. */
 .hoi-tin { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
 .hoi-ngay { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
-.hoi-loai select { display: block; width: 100%; margin-top: .25rem; padding: .55rem .6rem; min-height: 2.9rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+.hoi-loai select, .hoi-ngay select { display: block; width: 100%; margin-top: .25rem; padding: .55rem .6rem; min-height: 2.9rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
 .hoi-loai, .hoi-ngay label { font-size: .9375rem; font-weight: 600; min-width: 0; }
 .hoi-ngay input { display: block; width: 100%; min-width: 0; margin-top: .25rem; padding: .55rem .6rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; font-weight: 400; }
 .tam-tinh { font-weight: 600; }

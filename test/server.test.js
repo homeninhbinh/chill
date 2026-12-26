@@ -220,3 +220,11 @@ test('thiếu mọi biến trong .env thì web vẫn chạy, trang quản trị 
     bare.server.closeAllConnections();
   }
 });
+
+test('khung hỏi phòng có ô giờ đến không bắt buộc', async () => {
+  for (const path of ['/', roomUrl(ids.shown)]) {
+    const page = await (await get(path)).text();
+    assert.match(page, /<select name="gio"><option value="">Chưa rõ<\/option>/);
+    assert.match(page, /nhận phòng từ khoảng 14:00, mỗi nhà một khác/);
+  }
+});

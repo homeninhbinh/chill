@@ -54,7 +54,7 @@ let edited = false;
 function compose() {
   const ask = askForm();
   if (!ask) return;
-  const { loai, den, ve, khach } = ask.elements;
+  const { loai, den, ve, khach, gio } = ask.elements;
   if (den.value) {
     const next = new Date(new Date(den.value).getTime() + DAY).toISOString().slice(0, 10);
     ve.min = next;
@@ -72,7 +72,8 @@ function compose() {
   // Khách đã tự sửa tin thì giữ nguyên chữ của khách.
   if (edited) return;
   const [first, ...rest] = base.split('\n');
-  ask.querySelector('[data-tin]').value = [first, loai?.value && `Loại phòng: ${loai.value}.`, facts && `${facts.charAt(0).toUpperCase()}${facts.slice(1)}.`, ...rest].filter(Boolean).join('\n');
+  ask.querySelector('[data-tin]').value = [first, loai?.value && `Loại phòng: ${loai.value}.`, facts && `${facts.charAt(0).toUpperCase()}${facts.slice(1)}.`,
+    gio.value && `Mình dự kiến tới Home ${gio.value}.`, ...rest].filter(Boolean).join('\n');
 }
 
 function prepare(saved) {
@@ -92,9 +93,9 @@ document.addEventListener('input', (event) => {
   if (!ask) return;
   if (event.target.matches('[data-tin]')) edited = true;
   else {
-    const { loai, den, ve, khach } = ask.elements;
+    const { loai, den, ve, khach, gio } = ask.elements;
     compose();
-    saved = { loai: loai?.value ?? '', den: den.value, ve: ve.value, khach: khach.value };
+    saved = { loai: loai?.value ?? '', den: den.value, ve: ve.value, khach: khach.value, gio: gio.value };
   }
 });
 document.addEventListener('submit', (event) => { if (event.target.matches('[data-hoi]')) event.preventDefault(); });
