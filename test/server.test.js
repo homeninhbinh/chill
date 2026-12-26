@@ -176,7 +176,7 @@ test('trang chủ xếp chuyến theo điểm khách chọn, bỏ qua mã sai', 
   assert.match(longest, />8 chỗ<[^]*>3 ngày, /, 'máy chủ không xếp quá 8 điểm');
   assert.match(longest, /nhiều nhất 8 điểm/);
   assert.match(await (await get('/?gan=bich-dong')).text(), /value="bich-dong" checked/);
-  assert.match(await (await get('/')).text(), /value="trang-an" checked/, 'khách mới thấy ngay một chuyến gợi ý');
+  assert.match(await (await get('/chuyen-di')).text(), /value="trang-an" checked/, 'khách mới thấy ngay một chuyến gợi ý');
   const none = await (await get('/?ngay=1')).text();
   assert.match(none, /chọn ít nhất một chỗ/);
   assert.ok(none.includes(roomUrl(ids.shown)), 'chưa chọn điểm vẫn thấy phòng');
@@ -207,7 +207,8 @@ test('thiếu mọi biến trong .env thì web vẫn chạy, trang quản trị 
   const bare = await start({ dataDir: join(dir, 'b') });
   try {
     assert.equal(bare.adminEnabled, false);
-    const home = await fetch(bare.base);
+    assert.equal((await fetch(bare.base)).status, 200);
+    const home = await fetch(`${bare.base}/chuyen-di`);
     assert.equal(home.status, 200);
     assert.match(await home.text(), /Chưa có phòng nào/);
     const login = await fetch(`${bare.base}/api/quan-tri/dang-nhap`, {
@@ -221,7 +222,7 @@ test('thiếu mọi biến trong .env thì web vẫn chạy, trang quản trị 
 });
 
 test('khung hỏi phòng có ô giờ đến không bắt buộc', async () => {
-  for (const path of ['/', roomUrl(ids.shown)]) {
+  for (const path of ['/chuyen-di', roomUrl(ids.shown)]) {
     const page = await (await get(path)).text();
     assert.match(page, /<select name="gio"><option value="">Chưa rõ<\/option>/);
     assert.match(page, /nhận phòng từ khoảng 14:00, mỗi nhà một khác/);

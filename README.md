@@ -51,7 +51,7 @@ Danh sách lấy từ lớp địa điểm của [Overture Maps](https://overtur
 
 ## Bản đồ
 
-Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang chủ và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang `/ban-do` là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
+Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang `/chuyen-di` và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang chủ (cũng là `/ban-do`) là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Lúc đầu chỉ hiện chỗ ở đã có ảnh, tắt nút **Có ảnh** thì hiện hết. Nhìn xa thì các chỗ gần nhau gộp thành cụm có ghi số. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
 
 Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên xã, điểm chơi và chỗ ở. Nút **Vệ tinh 3D** chuyển sang ảnh vệ tinh trên địa hình; dữ liệu của kiểu này chỉ tải khi khách bấm.
 

@@ -1,6 +1,3 @@
-@font-face { font-family: 'Phudu'; font-weight: 600; font-display: swap; src: url(/fonts/phudu-latin-ext-600-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: 'Phudu'; font-weight: 600; font-display: swap; src: url(/fonts/phudu-vietnamese-600-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
-@font-face { font-family: 'Phudu'; font-weight: 600; font-display: swap; src: url(/fonts/phudu-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: 'Phudu'; font-weight: 800; font-display: swap; src: url(/fonts/phudu-latin-ext-800-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 @font-face { font-family: 'Phudu'; font-weight: 800; font-display: swap; src: url(/fonts/phudu-vietnamese-800-normal.woff2) format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
 @font-face { font-family: 'Phudu'; font-weight: 800; font-display: swap; src: url(/fonts/phudu-latin-800-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
@@ -38,9 +35,10 @@ body {
 }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
-h1, h2, .ten-web { font-family: 'Phudu', 'Be Vietnam Pro', sans-serif; font-weight: 800; line-height: 1.15; text-wrap: balance; }
-h1 { font-size: clamp(2.4rem, 7.5vw, 5rem); }
-h2 { font-size: clamp(1.7rem, 3.6vw, 2.6rem); }
+h1, h2 { font-weight: 600; line-height: 1.25; letter-spacing: -.018em; text-wrap: balance; }
+.ten-web { font: 800 1em/1.15 'Phudu', 'Be Vietnam Pro', sans-serif; }
+h1 { font-size: clamp(1.7rem, 4.6vw, 3.2rem); }
+h2 { font-size: clamp(1.3rem, 2.6vw, 2rem); }
 h3 { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; }
@@ -88,14 +86,14 @@ button, input, textarea { font: inherit; color: inherit; }
 .mo-dau picture, .mo-dau picture img { display: block; width: 100%; height: 100%; }
 .mo-dau picture img { object-fit: cover; object-position: 60% 100%; }
 .mo-dau-chu { position: absolute; inset: clamp(5.5rem, 13vh, 8rem) var(--le) auto; }
-.mo-dau h1 { max-width: 16ch; font-size: clamp(2.7rem, 5.6vw, 5.2rem); line-height: 1.12; }
+.mo-dau h1 { max-width: 18ch; font-size: clamp(2.4rem, 4.6vw, 4.2rem); line-height: 1.15; }
 .mo-dau-chu > p { margin-top: .8rem; max-width: 60ch; font-size: 1.15rem; font-weight: 600; line-height: 1.5; }
 .mo-dau .mo-dau-nut { display: flex; flex-wrap: wrap; gap: .6rem; max-width: none; margin-top: 1.4rem; font-size: 1.0625rem; }
 
 /* Tranh đầu các trang nội dung */
 .tranh-dau { display: grid; gap: 1.5rem; padding: .5rem var(--le) clamp(2.5rem, 5vw, 4.5rem); }
 .tranh-dau > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--bo); }
-.tranh-dau h1 { font-size: clamp(2.2rem, 4.6vw, 4rem); }
+.tranh-dau h1 { font-size: clamp(1.7rem, 3.8vw, 3.2rem); }
 .tranh-dau .nut { margin-top: 1.6rem; }
 .tranh-dau .so-lieu dd { font-size: 1.35rem; line-height: 1.4; }
 @media (min-width: 60rem) {
@@ -114,7 +112,7 @@ button, input, textarea { font: inherit; color: inherit; }
   .dau .ten-web img { width: 2rem; height: 2rem; }
   .dau-lk { gap: 0; margin-right: -.6rem; }
   .dau-lk a { padding: .65rem .6rem; font-size: .9375rem; }
-  body:not(.co-thanh) .dau-lk { display: none; }
+  .dau-lk, .dau .zalo { display: none; }
 }
 .dau .zalo { padding: .5rem 1rem; white-space: nowrap; }
 
@@ -139,7 +137,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .phong-chu { padding: 1.1rem 1.25rem 1.35rem; }
 .phong-ta { color: var(--xam); }
 .phong-gia { margin-top: .5rem; }
-.phong-chu h2 { margin: .3rem 0 .2rem; font-size: clamp(1.6rem, 2.4vw, 2.1rem); }
+.phong-chu h2 { margin: .3rem 0 .2rem; font-size: clamp(1.15rem, 1.8vw, 1.5rem); }
 .phong a:hover h2 { text-decoration: underline; text-decoration-color: var(--lua); text-decoration-thickness: 4px; text-underline-offset: .15em; }
 .phong-gan b { padding: .05rem .5rem; background: var(--lua); border-radius: 5px; }
 .gia b { font-weight: 600; font-size: 1.15em; }
@@ -323,7 +321,7 @@ button, input, textarea { font: inherit; color: inherit; }
 /* Khung bản đồ trong trang chủ và trang phòng */
 .bd-muc { padding: 0 var(--le) 3.5rem; }
 .khung-bd { display: grid; justify-items: start; align-content: end; gap: .6rem; min-height: 17rem; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: var(--bo); background: var(--ngoc); color: #fff; }
-.khung-bd-ten { font: 800 clamp(1.7rem, 3.6vw, 2.6rem)/1.15 'Phudu', sans-serif; text-wrap: balance; }
+.khung-bd-ten { font: 600 clamp(1.3rem, 2.6vw, 2rem)/1.25 'Be Vietnam Pro', sans-serif; text-wrap: balance; }
 .khung-bd .nut { margin-top: .6rem; background: var(--lua); color: var(--nuoc); }
 .khung-bd .nut:hover { background: #fff; }
 .khung-bd.dang-mo { display: block; padding: 0; overflow: hidden; }
@@ -371,7 +369,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .xem-them img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .4s; }
 .xem-them a:hover img { transform: scale(1.04); }
 .xem-them span { position: absolute; inset: auto 0 0; padding: 4rem 1.25rem 1.1rem; background: linear-gradient(transparent, rgb(8 38 35 / .92) 62%); line-height: 1.45; }
-.xem-them b { display: block; font: 800 1.6rem/1.2 'Phudu', sans-serif; }
+.xem-them b { display: block; font: 600 1.2rem/1.35 'Be Vietnam Pro', sans-serif; }
 @media (min-width: 46rem) { .xem-them ul { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 75rem) { .xem-them ul { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 45.99rem) { .xem-them img { aspect-ratio: 16 / 9; } }
@@ -432,7 +430,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .khoa-cuon { overflow: hidden; }
 .xe-chay { width: 1.5rem; height: 1.5rem; border: 4px solid #fff; border-radius: 50%; background: var(--mau, var(--lua)); box-shadow: 0 0 0 2px var(--nuoc), 0 2px 8px rgb(0 0 0 / .5); }
-.dang-bay { position: absolute; left: .75rem; top: .75rem; z-index: 25; padding: .2rem .8rem; border-radius: 8px; background: var(--nuoc); color: #fff; font: 800 1.5rem/1.4 'Phudu', sans-serif; }
+.dang-bay { position: absolute; left: .75rem; top: .75rem; z-index: 25; padding: .2rem .8rem; border-radius: 8px; background: var(--nuoc); color: #fff; font: 600 1.2rem/1.5 'Be Vietnam Pro', sans-serif; }
 .dang-bay:empty { display: none; }
 .chuyen fieldset { min-width: 0; margin: 0 0 1.4rem; padding: 0; border: 0; }
 .chuyen legend { margin-bottom: .5rem; padding: 0; font-weight: 600; }
@@ -678,3 +676,51 @@ button, input, textarea { font: inherit; color: inherit; }
 .ten-2d-cho { color: #5e2a18; }
 #bd-bao small { font-weight: 400; opacity: .75; }
 #bd-bao:has(.nut) { align-content: center; gap: .9rem; }
+
+/* Thanh dưới cùng của điện thoại, giống ứng dụng */
+.tab { display: none; flex: none; justify-content: space-around; padding: .3rem .4rem calc(.3rem + env(safe-area-inset-bottom)); border-top: 1px solid #e3e9e6; background: #fff; }
+.tab a { flex: 1; display: grid; justify-items: center; gap: .1rem; padding: .3rem 0; border-radius: 12px; color: var(--xam); font-size: .75rem; font-weight: 600; line-height: 1.3; text-decoration: none; }
+.tab svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tab [aria-current] { color: var(--ngoc); }
+.tab [aria-current] svg { fill: var(--sang); }
+.bd-kin .tab { display: flex; }
+
+.hai-nut { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
+.tranh-dau .hai-nut .nut { margin-top: 0; }
+.nut-vien { background: #fff; color: var(--nuoc); box-shadow: inset 0 0 0 1.5px #a9bbb6; }
+.nut-vien:hover { background: var(--sang); }
+
+/* Mục mở thêm: chữ dài chỉ hiện khi khách cần */
+.mo-them { border-top: 1px solid #dbe4e0; }
+.mo-them summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; cursor: pointer; list-style: none; }
+.mo-them summary::-webkit-details-marker { display: none; }
+.mo-them summary::after { content: ''; flex: none; width: .6rem; height: .6rem; margin-right: .3rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; }
+.mo-them[open] summary::after { transform: rotate(-135deg); }
+.mo-them summary h2 { font-size: 1.125rem; }
+.mo-them > :last-child { margin-bottom: 1.4rem; }
+
+@media (max-width: 45.99rem) {
+  body { font-size: 1rem; line-height: 1.55; }
+  .co-tab { padding-bottom: 4.4rem; }
+  body > .tab { position: fixed; inset: auto 0 0; z-index: 20; display: flex; }
+  .dau { padding-block: .7rem; }
+  .dau-tranh .dau { position: static; }
+  .mo-dau { height: auto; padding: .6rem var(--le) 0; background: none; }
+  .mo-dau picture, .mo-dau .mo-dau-nut { display: none; }
+  .mo-dau-chu { position: static; }
+  .mo-dau h1 { max-width: none; font-size: 1.7rem; }
+  .mo-dau-chu > p { color: var(--xam); font-size: 1rem; font-weight: 400; }
+  .cuoi { background: none; padding-top: 0; color: var(--xam); }
+  .cuoi-trong { margin: 0; padding-block: 1.5rem; background: #f4f7f6; }
+  .cuoi-ten p:not(.ten-web) { margin-bottom: 0; color: inherit; }
+  .cuoi-ten .zalo, .cuoi-lk { display: none; }
+}
+
+/* Điện thoại: phòng xếp thành dải vuốt ngang, bỏ những phần đã có ở thanh dưới */
+@media (max-width: 45.99rem) {
+  .co-tab .tranh-dau > img { aspect-ratio: 21 / 9; }
+  .xem-them, .ngay-ta, .thuoc p, .thuoc-phong { display: none; }
+  .ds-phong:has(> :nth-child(2)) { display: flex; gap: .9rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: var(--le); scrollbar-width: none; padding-bottom: 1.5rem; }
+  .ds-phong:has(> :nth-child(2)) > .phong { flex: 0 0 82%; scroll-snap-align: start; animation: none; }
+  .vi-tri-dau p { margin-top: .5rem; }
+}

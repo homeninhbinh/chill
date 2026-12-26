@@ -14,7 +14,7 @@ import { homeTableFile } from './lib/bang-home.js';
 import { InputError, openStore } from './lib/store.js';
 import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
 import { creditsPage, guidePage, guidePages, sightPage, staysPage, tripPage } from './lib/trang.js';
-import { STAYS_PATH, adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
+import { STAYS_PATH, TRIP_PATH, adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
 const MAX_IMAGE = 15 * 1024 * 1024;
@@ -360,7 +360,9 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path.startsWith('/api/quan-tri/')) return adminApi(req, res, path.slice('/api/quan-tri'.length));
     if (req.method === 'POST' && path.startsWith('/api/mo/')) return openMap(req, res, path.slice('/api/mo/'.length));
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Phương thức không được hỗ trợ.');
-    if (path === '/') {
+    // Trang chủ là bản đồ. Đường dẫn cũ có chuyến đi, như /?diem=trang-an&ngay=1, vẫn mở trang xếp chuyến.
+    const forTrip = ['ngay', 'diem', 'xep', 'gan'].some((key) => url.searchParams.has(key));
+    if (path === TRIP_PATH || (path === '/' && (forTrip || !maps.free))) {
       const rooms = store.publicRooms();
       const sights = store.sights();
       return sendPlanner(req, res, homePage({ ...page(), rooms, sights, asked: ['ngay', 'diem', 'xep'].some((key) => url.searchParams.has(key)), trip: readTrip(url.searchParams, { rooms, sights }) }));
@@ -374,11 +376,11 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     }
     const stayPhotos = /^\/api\/cho-o\/(\d{1,6})\/anh$/.exec(path);
     if (stayPhotos && maps.free) return sendJson(req, res, 200, store.stayPhotos(stayPhotos[1]), { 'Cache-Control': 'public, max-age=300' });
-    if (path === '/ban-do') {
+    if (path === '/ban-do' || path === '/') {
       // Nút "Vị trí của tôi". Vị trí của khách chỉ dùng trong trình duyệt, không gửi về máy chủ.
       if (maps.free) allowLocation(res);
       return sendMap(req, res, (view) => overviewMapPage({
-        ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'), stay: Number(url.searchParams.get('cho')) || null,
+        ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'), stay: Number(url.searchParams.get('cho')) || null, near: url.searchParams.get('gan'), home: path === '/',
       }));
     }
     const roomMap = /^\/ban-do\/([a-f0-9]{10})$/.exec(path);
@@ -405,7 +407,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     }
     if (path === '/robots.txt') return send(req, res, 200, robotsTxt(publicUrl), { 'Content-Type': 'text/plain; charset=utf-8' });
     if (path === '/sitemap.xml' && publicUrl) {
-      const paths = ['/', ...guidePages(store.sights()).map(([, link]) => link)];
+      const paths = ['/', ...(maps.free ? [TRIP_PATH] : []), ...guidePages(store.sights()).map(([, link]) => link)];
       return send(req, res, 200, sitemap({ publicUrl, paths, rooms: store.publicRooms() }), { 'Content-Type': 'application/xml' });
     }
     if (path === '/llms.txt' && publicUrl) {
