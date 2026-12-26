@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
@@ -19,6 +19,8 @@ const ROUTE = {
   distanceMeters: 2345, duration: '601s', warnings: [],
   polyline: { geoJsonLinestring: { coordinates: [[105.925, 20.245], [105.93, 20.25]] } },
 };
+
+const PHOTO = readFileSync(new URL('../scripts/mau/room-deluxe-nho.webp', import.meta.url));
 
 let dir;
 let count = 0;
@@ -145,6 +147,8 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
   assert.match(await (await get('/ban-do')).text(), /data-bay="tam-coc"/);
 
   const id = app.store.createRoom(HIDDEN);
+  assert.doesNotMatch(await (await get('/ban-do')).text(), new RegExp(HIDDEN.name), 'chưa có ảnh thì khách chưa thấy');
+  app.store.addPhoto(id, PHOTO);
   const { url } = app.store.publicRoom(id);
   assert.match(await (await get(url)).text(), /id="ban-do"/);
 
@@ -170,6 +174,9 @@ test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá, ảnh 
   stop(app);
   app = await start({});
   base = `http://127.0.0.1:${app.server.address().port}`;
+  assert.deepEqual(await (await get('/api/cho-o')).json(), [], 'chưa có ảnh thì khách chưa thấy');
+  // Coi như mọi chỗ đều đã có ảnh.
+  app.store.db.exec("INSERT INTO stay_photos SELECT stay, 0, 'a.webp', 'b.webp', 4, 3, 4 FROM codes WHERE stay IS NOT NULL");
   const text = await (await get('/api/cho-o')).text();
   const shown = JSON.parse(text);
   assert.equal(shown.length, STAYS.length);

@@ -506,6 +506,11 @@ button, input, textarea { font: inherit; color: inherit; }
 .o-dau-hai .ds-phong { grid-template-columns: 1fr; margin-top: 1.4rem; padding: 0; }
 .o-dau-hai > div > h2 + p { margin-top: .5rem; }
 .o-dau-hai .phong-anh img { aspect-ratio: 16 / 10; }
+.gan-chuyen { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.2rem .9rem; margin-top: 1.4rem; }
+.gan-chuyen a { display: block; height: 100%; text-decoration: none; }
+.gan-chuyen img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+.gan-chuyen b { display: block; margin-top: .5rem; line-height: 1.35; }
+.gan-chuyen small { color: var(--xam); }
 .phong-khac { padding: 0 var(--le) 1.4rem; font-size: 1.6rem; }
 .hoi-phong h2 { margin: 0; font-size: 1.5rem; }
 .hoi-phong { scroll-margin-top: 1rem; }

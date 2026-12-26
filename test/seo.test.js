@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -24,7 +24,12 @@ before(async () => {
   app = createApp({ dataDir: dir, publicUrl: WEB });
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${app.server.address().port}`;
-  const add = (input, options) => app.store.publicRoom(app.store.createRoom({ ...HIDDEN, ...input }, options)).url;
+  const photo = readFileSync(new URL('../scripts/mau/room-deluxe-nho.webp', import.meta.url));
+  const add = (input, options) => {
+    const id = app.store.createRoom({ ...HIDDEN, ...input }, options);
+    app.store.addPhoto(id, photo);
+    return app.store.publicRoom(id).url;
+  };
   urls.hidden = add({});
   urls.shown = add({ name: 'Nhà Trọ Ông Sáu', place: '20.22621, 105.93313' });
   urls.sample = add({ name: 'Nhà Thử' }, { sample: true });

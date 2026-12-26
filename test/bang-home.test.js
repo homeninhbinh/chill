@@ -61,6 +61,11 @@ test('bảng Home chỉ tải được khi đã đăng nhập, có toạ độ t
   assert.doesNotMatch(sheet, /<f>/, 'không ô nào là công thức');
 
   const { ma } = app.store.adminStay(/Home (\d+)/.exec(row)[1]);
+  const { stays } = await (await call('GET', 'cho-o', undefined, cookie)).json();
+  assert.equal(stays.length, STAYS.length, 'trang quản trị tra được cả chỗ chưa có ảnh');
+  assert.equal((await call('GET', 'cho-o')).status, 401);
+  // Coi như mọi chỗ đều đã có ảnh.
+  app.store.db.exec("INSERT INTO stay_photos SELECT stay, 0, 'a.webp', 'b.webp', 4, 3, 4 FROM codes WHERE stay IS NOT NULL");
   assert.equal(app.store.adminStay(ma).phone, '0900000001');
   const guest = await (await fetch(`${base}/api/cho-o`)).text();
   assert.doesNotMatch(guest, /0900000001|ngõ/);

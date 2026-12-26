@@ -112,6 +112,9 @@ test('Home nhiều loại phòng hiện khoảng giá và tên loại, tin soạ
   assert.match(page, /<option>Bungalow &lt;b&gt;<\/option>/);
   assert.match(page, /giá chính xác là bao nhiêu/);
   assert.match(page, /"@type":"AggregateOffer".*"lowPrice":500000,"highPrice":1200000/);
+  assert.match(page, /content="noindex"/, 'chưa có ảnh thì chưa đưa lên Google');
+  assert.doesNotMatch(await (await get('/ban-do')).text(), new RegExp(id), 'chưa có ảnh thì khách chưa thấy');
+  await admin('POST', `phong/${id}/anh`, photo);
   assert.match(await (await get('/ban-do')).text(), /"price":"từ 500\.000đ"/);
   app.store.deleteRoom(id);
 
@@ -177,10 +180,12 @@ test('trang chủ xếp chuyến theo điểm khách chọn, bỏ qua mã sai', 
   assert.match(longest, /nhiều nhất 8 điểm/);
   assert.match(await (await get('/?gan=bich-dong')).text(), /value="bich-dong" checked/);
   assert.match(await (await get('/chuyen-di')).text(), /value="trang-an" checked/, 'khách mới thấy ngay một chuyến gợi ý');
+  const { id } = await (await admin('POST', `phong/${ids.shown}/anh`, photo)).json();
   const none = await (await get('/?ngay=1')).text();
   assert.match(none, /chọn ít nhất một chỗ/);
   assert.ok(none.includes(roomUrl(ids.shown)), 'chưa chọn điểm vẫn thấy phòng');
   assert.match(none, /data-hoi/, 'chưa chọn điểm vẫn hỏi được qua Zalo');
+  await admin('DELETE', `anh/${id}`);
   assert.match(await (await get('/?diem=tam-coc&ngay=3')).text(), /Ninh Bình 3 ngày[^]*Bạn còn 2 ngày|Bạn còn 2 ngày[^]*Ninh Bình 3 ngày/);
 });
 
@@ -210,7 +215,7 @@ test('thiếu mọi biến trong .env thì web vẫn chạy, trang quản trị 
     assert.equal((await fetch(bare.base)).status, 200);
     const home = await fetch(`${bare.base}/chuyen-di`);
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /Chưa có phòng nào/);
+    assert.match(await home.text(), /Mình tìm phòng cho bạn/);
     const login = await fetch(`${bare.base}/api/quan-tri/dang-nhap`, {
       method: 'POST', headers: { 'X-Quan-Tri': '1' }, body: '{"password":""}',
     });

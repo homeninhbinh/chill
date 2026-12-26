@@ -5,7 +5,7 @@ import { stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
-import { DEFAULT_TRIP, FIRST_HOUR, LAST_HOUR, MAX_DAYS, MAX_STOPS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
+import { DEFAULT_TRIP, FIRST_HOUR, LAST_HOUR, MAX_DAYS, MAX_STOPS, planTrip, rankRooms, rideWith, staysNear, tripPaths } from './lib/chuyen-di.js';
 import { createRoads } from './lib/duong-di.js';
 import { PlaceError } from './lib/geo.js';
 import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
@@ -215,7 +215,9 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const pick = ranked.find((item) => item.room.id === query.get('phong')) ?? ranked[0];
     const home = pick?.room.place;
     const plan = pick?.plan ?? planTrip({ sights: chosen, days, ride, arrive, leave, orders });
-    return { ...when, chosen, cut, days, plan, ranked, room: pick?.room, lines: tripPaths({ home, plan, roads }) };
+    // Chưa có phòng nào của web thì gợi ý các chỗ ở khác nằm gần chuyến đi.
+    const nearby = rooms.length || !maps.free ? [] : staysNear({ stays: store.publicStays(), sights: chosen });
+    return { ...when, chosen, cut, days, plan, ranked, nearby, room: pick?.room, lines: tripPaths({ home, plan, roads }) };
   }
 
   // Trang gọi khi khách đổi lựa chọn. Có `trang=phong` thì chỉ xếp cho đúng phòng đó.
@@ -333,6 +335,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const extra = {};
     switch (`${method} ${kind}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {
       case 'GET du-lieu': break;
+      case 'GET cho-o': extra.stays = store.adminStays(); break;
       case 'GET cho-o/:id': extra.stay = store.adminStay(id); found(extra.stay); break;
       case 'PUT cho-o/:id/gia': found(store.saveStayPrice(id, await readJson(req))); break;
       case 'PUT gia': extra.saved = store.saveStayPrices(await readJson(req, MAX_LIST)); break;

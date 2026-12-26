@@ -208,7 +208,7 @@ const roomForm = {
     field('Ghi chú riêng', 'note', room.note, { type: 'textarea', rows: 3, maxLength: 5000, secret: true }),
     el('label', { className: 'chon' },
       el('input', { type: 'checkbox', name: 'published', checked: room.published }),
-      el('span', {}, el('b', {}, 'Cho khách xem phòng này'), 'Bỏ chọn thì phòng chỉ nằm trong trang quản trị.')),
+      el('span', {}, el('b', {}, 'Cho khách xem phòng này'), 'Phòng cần có ít nhất một ảnh thì khách mới thấy. Bỏ chọn thì phòng chỉ nằm trong trang quản trị.')),
     el('div', { className: 'nut-hang luu' },
       el('button', { className: 'nut' }, room.id ? 'Lưu phòng' : 'Tạo phòng'),
       room.id && room.published && el('a', { href: room.url, target: '_blank' }, 'Xem như khách')));
@@ -337,7 +337,7 @@ function roomsTab() {
       el('button', { type: 'button', onclick: () => go({ tab: 'phong', roomId: room.id }) },
         room.photos[0] ? el('img', { src: `/anh/${room.photos[0].small ?? room.photos[0].file}`, alt: '' }) : el('span', { className: 'o-trong' }),
         el('span', {}, el('b', {}, `${room.home}: ${room.name}`),
-          [room.published ? 'Đang hiện cho khách' : 'Chưa hiện cho khách', room.photos.length < 3 && (room.photos.length ? `mới có ${room.photos.length} ảnh` : 'chưa có ảnh'), room.sample && 'phòng mẫu'].filter(Boolean).join(', ')))))),
+          [room.shown ? 'Đang hiện cho khách' : room.published ? 'Chưa có ảnh nên khách chưa thấy' : 'Chưa hiện cho khách', room.photos.length < 3 && (room.photos.length ? `mới có ${room.photos.length} ảnh` : 'chưa có ảnh'), room.sample && 'phòng mẫu'].filter(Boolean).join(', ')))))),
   ];
 }
 
@@ -424,8 +424,7 @@ function codeLookup() {
   // Tìm theo tên. Nhiều chỗ khớp thì liệt kê để bấm chọn.
   const byName = async () => {
     const words = searchable(input.value).split(/\s+/).filter(Boolean);
-    const response = await fetch('/api/cho-o', { cache: 'no-cache' });
-    const stays = response.ok ? await response.json() : [];
+    const { stays } = await api('GET', 'cho-o');
     const found = [...state.rooms.map(({ code, home, name }) => ({ code, label: `${name} (${home})` })),
       ...stays.map(({ ma, ten, khu }) => ({ code: ma, label: `${ten}, ${khu}` }))]
       .filter(({ label }) => words.every((word) => searchable(label).includes(word)));
@@ -449,6 +448,7 @@ function codeLookup() {
         el('p', {}, el('b', {}, `${stay.home}: ${stay.ten}`), `, ${[stay.loai, stay.khu].filter(Boolean).join(', ')}`),
         stay.phone && el('p', {}, 'Điện thoại: ', el('a', { href: `tel:${stay.phone.split(/[,;]/)[0].replace(/[^\d+]/g, '')}` }, stay.phone)),
         stay.address && el('p', {}, `Địa chỉ: ${stay.address}`),
+        !stay.photos && el('p', {}, 'Chỗ này chưa có ảnh nên khách chưa thấy.'),
         stay.source && el('p', {}, `Khách đang thấy giá tham khảo theo ${stay.source}. Lưu giá mới ở dưới thì thay bằng giá của bạn.`),
         stayPriceForm(stay),
         el('p', { className: 'nut-hang' },
@@ -463,7 +463,7 @@ function codeLookup() {
   };
   return el('section', { className: 'tra-ma' },
     el('h2', {}, 'Tra chỗ ở và nhập giá'),
-    el('p', {}, 'Khách thấy tên, ảnh, khoảng giá và vị trí. Gõ tên hoặc mã vào đây để xem số điện thoại, địa chỉ và nhập giá.'),
+    el('p', {}, 'Khách thấy tên, ảnh, khoảng giá và vị trí của các chỗ đã có ảnh. Gõ tên hoặc mã vào đây để xem số điện thoại, địa chỉ và nhập giá.'),
     el('form', { className: 'hang', onsubmit: look }, el('label', { className: 'o' }, el('span', {}, 'Tên hoặc mã'), input), el('button', { className: 'nut' }, 'Tra')),
     result,
     homeTable());

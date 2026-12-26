@@ -188,7 +188,8 @@ Mỗi chỗ có tối đa 5 ảnh, ảnh đầu là ảnh bìa. Nạp lại mộ
 
 ## Khách thấy gì
 
-- Tên, ảnh, khoảng giá và vị trí của mọi chỗ ở đều công khai. Địa chỉ, điện thoại chủ nhà và ghi chú riêng thì không. Khách liên hệ qua Zalo của web.
+- Khách chỉ thấy chỗ ở và phòng đã có ít nhất một ảnh. Chỗ chưa có ảnh vẫn nằm trong trang quản trị, thêm ảnh là tự hiện.
+- Tên, ảnh, khoảng giá và vị trí của các chỗ đang hiện đều công khai. Địa chỉ, điện thoại chủ nhà và ghi chú riêng thì không. Khách liên hệ qua Zalo của web.
 - Chỗ có `gan: true` trong `lib/cho-o.json` là chỗ có toạ độ chưa đáng tin: lệch hơn 100 m so với nguồn khác, trùng toạ độ với từ hai chỗ khác, hoặc rơi xuống nước. Chỗ đó hiện một chấm gần đúng (`roughPlace` trong `lib/geo.js`), kèm vòng tròn. Kiểm tra lại toạ độ rồi thì xoá `gan`.
 - `lib/cho-dat.bin.gz` đánh dấu nước, đất và nhà cửa, tạo bằng `scripts/ban-do-nen/ve-cho-dat.py`.
 - `toPublic` trong `lib/store.js` là nơi duy nhất tạo dữ liệu phòng cho khách, và chỉ liệt kê trường được phép.

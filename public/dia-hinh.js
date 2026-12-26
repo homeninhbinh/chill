@@ -24,8 +24,7 @@ const sheet = dragSheet({
 let map = null;
 let stays = [];
 let selected = { kind: 'tat-ca' };
-// Mới vào chỉ nêu những chỗ đã có ảnh cho khách đỡ rối. Chỗ chưa có ảnh vẫn tìm được bằng tên, hoặc hiện ra khi tắt `anh`.
-const filter = { gan: '', loai: '', gia: '', luu: false, anh: true };
+const filter = { gan: '', loai: '', gia: '', luu: false };
 const NEAR_KM = 3;
 const PAGE = 20;
 let shown = PAGE;
@@ -48,7 +47,6 @@ const closest = (place) => data.sights.reduce((best, sight) => (kmBetween(place,
 const SAVED = 'da-luu';
 const saved = new Set((() => { try { return JSON.parse(localStorage.getItem(SAVED)) ?? []; } catch { return []; } })());
 const saveOnly = document.querySelector('[data-chi-luu]');
-const photoOnly = document.querySelector('[data-chi-anh]');
 function showSaved() {
   saveOnly.hidden = !saved.size && !filter.luu;
   saveOnly.textContent = saved.size ? `Đã lưu ${saved.size}` : 'Đã lưu';
@@ -180,9 +178,7 @@ async function showPhotos(stay) {
   const list = document.querySelector('[data-cho-anh]');
   const note = document.querySelector('[data-cho-ghi]');
   list.replaceChildren();
-  list.hidden = !stay.bia;
-  note.textContent = `${stay.nguonGia ? `Giá tham khảo theo ${stay.nguonGia}, có thể khác theo ngày. ` : ''}${stay.radius ? 'Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ' : ''}${stay.bia ? 'Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở' : 'Nhắn Zalo để xin ảnh, hỏi phòng trống'} và hỏi đường vào.`;
-  if (!stay.bia) return;
+  note.textContent = `${stay.nguonGia ? `Giá tham khảo theo ${stay.nguonGia}, có thể khác theo ngày. ` : ''}${stay.radius ? 'Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ' : ''}Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở và hỏi đường vào.`;
   const response = await fetch(`/api/cho-o/${stay.ma}/anh`).catch(() => null);
   const photos = response?.ok ? await response.json() : [];
   if (selected.item !== stay) return;
@@ -268,23 +264,20 @@ const inBand = (gia) => {
   return Boolean(gia) && gia >= low && (!high || gia < high);
 };
 const isNear = (place) => !filter.gan || kmBetween(place, bySight.get(filter.gan)) <= NEAR_KM;
-const stayMatches = (stay) => (!filter.loai || stay.loai === filter.loai) && inBand(stay.gia) && (!filter.luu || saved.has(stay.ma)) && isNear(stay);
-// Đang xem chỗ đã lưu thì hiện đủ, dù có ảnh hay chưa.
-const hiddenForPhoto = (stay) => filter.anh && !filter.luu && !stay.bia;
-const stayFits = (stay) => !hiddenForPhoto(stay) && stayMatches(stay);
+const stayFits = (stay) => (!filter.loai || stay.loai === filter.loai) && inBand(stay.gia) && (!filter.luu || saved.has(stay.ma)) && isNear(stay);
 // Phòng của web đều là homestay.
 const roomFits = (room) => (!filter.loai || filter.loai === 'Homestay') && inBand(room.gia) && (!filter.luu || saved.has(room.ma)) && isNear(room.place);
-const fitting = (fits = stayFits) => [
+const fitting = () => [
   ...data.rooms.filter(roomFits).map((item) => ({ kind: 'phong', item, place: item.place })),
-  ...stays.filter(fits).map((item) => ({ kind: 'cho', item, place: item })),
+  ...stays.filter(stayFits).map((item) => ({ kind: 'cho', item, place: item })),
 ];
 
-// Các chỗ nằm trong phần bản đồ khách đang nhìn thấy, chỗ có ảnh và có giá đứng trước.
-function inView(fits) {
-  const all = fitting(fits);
+// Các chỗ nằm trong phần bản đồ khách đang nhìn thấy, chỗ có giá đứng trước.
+function inView() {
+  const all = fitting();
   const center = filter.gan && bySight.get(filter.gan);
   if (center) return all.sort((a, b) => kmBetween(a.place, center) - kmBetween(b.place, center));
-  const order = ({ kind, item }) => (kind === 'phong' ? 0 : item.bia ? 1 : item.gia ? 2 : 3);
+  const order = ({ kind, item }) => (kind === 'phong' ? 0 : item.gia ? 1 : 2);
   const { top = 0, bottom = 0 } = covered();
   const seen = !map || filter.luu ? all : all.filter(({ place }) => {
     const { x, y } = map.project(lngLat(place));
@@ -317,21 +310,17 @@ function row({ kind, item, place }) {
 function fillList({ more = false } = {}) {
   if (!stays.length && !map) return;
   const found = inView();
-  const without = filter.anh && !filter.luu ? inView((stay) => hiddenForPhoto(stay) && stayMatches(stay)).filter(({ kind }) => kind === 'cho').length : 0;
-  const key = `${without}:${found.map(({ kind, item }) => `${kind}${item.ma}`).join()}`;
+  const key = `:${found.map(({ kind, item }) => `${kind}${item.ma}`).join()}`;
   if (key === listed && !more) return;
   shown = more ? shown + PAGE : PAGE;
   listed = key;
   const near = filter.gan && bySight.get(filter.gan).name;
   document.querySelector('[data-dem-cho]').textContent = found.length
-    ? `${found.length} chỗ ở${filter.anh && !filter.luu ? ' có ảnh' : ''}${near ? ` gần ${near}` : filter.luu ? ' đã lưu' : ' trong khung này'}` : without ? 'Các chỗ ở đây chưa có ảnh' : 'Chưa thấy chỗ ở phù hợp';
-  document.querySelector('[data-dem-ta]').textContent = !found.length ? without ? 'Bấm nút bên dưới để xem tên và vị trí' : 'Thử kéo bản đồ sang khu khác hoặc bỏ bớt lọc'
+    ? `${found.length} chỗ ở${near ? ` gần ${near}` : filter.luu ? ' đã lưu' : ' trong khung này'}` : 'Chưa thấy chỗ ở phù hợp';
+  document.querySelector('[data-dem-ta]').textContent = !found.length ? 'Thử kéo bản đồ sang khu khác hoặc bỏ bớt lọc'
     : near ? `Trong ${NEAR_KM} km, tính theo đường thẳng` : small ? 'Kéo lên để xem danh sách' : 'Kéo bản đồ để đổi khu';
   document.querySelector('[data-ds]').replaceChildren(...found.slice(0, shown).map(row));
   document.querySelector('[data-them]').hidden = found.length <= shown;
-  const rest = document.querySelector('[data-chua-anh]');
-  rest.hidden = !without || found.length > shown;
-  rest.textContent = `Xem thêm ${without} chỗ chưa có ảnh`;
 }
 
 // Nhìn xa thì các chỗ ở gần nhau gộp thành một cụm có ghi số, phóng gần mới tách ra từng chấm.
@@ -413,7 +402,6 @@ function applyFilter() {
     input.classList.toggle('bd-dang-loc', Boolean(input.value));
   }
   saveOnly.setAttribute('aria-pressed', String(filter.luu));
-  photoOnly.setAttribute('aria-pressed', String(filter.anh));
   drawStays();
   if (selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false });
   else drawSelection();
@@ -478,7 +466,6 @@ document.addEventListener('click', (event) => {
   if (at('gan')) showNear(at('gan').dataset.gan);
   if (at('luu')) toggleSaved();
   if (at('them')) fillList({ more: true });
-  if (at('chi-anh') || at('chua-anh')) { filter.anh = !filter.anh; applyFilter(); }
   if (at('chi-luu')) { Object.assign(filter, { luu: !filter.luu, gan: '', loai: '', gia: '' }); applyFilter(); if (filter.luu) sheet.go('giua'); }
   if (at('ve')) close();
   if (!results.hidden && !event.target.closest('.bd-tren')) { search.value = ''; find(); }
@@ -510,9 +497,6 @@ async function open() {
   Marker = opened.library.Marker;
   staysReady.then(() => {
     document.querySelector('[data-loc="gia"]').hidden = ![...stays, ...data.rooms].some(({ gia }) => gia);
-    // Chưa chỗ nào có ảnh thì không có gì để lọc.
-    photoOnly.hidden = !stays.some(({ bia }) => bia) || stays.every(({ bia }) => bia);
-    if (photoOnly.hidden) filter.anh = false;
     drawStays();
     arrange();
     fillList();
