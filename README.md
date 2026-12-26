@@ -66,6 +66,8 @@ Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên x
 
 Khách thấy mọi chỗ ở bằng mã như **Home 001**, kể cả trong đường dẫn, tiêu đề trang, sitemap và dữ liệu cho Google. Tên thật, địa chỉ, toạ độ và ghi chú chỉ có trong `/quan-tri`. Khách nhắn mã qua Zalo thì vào mục **Phòng**, gõ mã vào ô **Tra mã Home**.
 
+Cũng ở đó có nút **Tải bảng Home về Excel**: mọi mã kèm tên, vị trí thật và link Google Maps. Điện thoại và địa chỉ không nằm trong kho mã, nên chủ web mở tệp `danh-sach-cho-o.json` trong trang quản trị một lần, máy chủ giữ lại trong bảng `contacts`.
+
 Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và không cấp lại cho chỗ khác. Mã của các chỗ trong `lib/cho-o.json` được xếp ngẫu nhiên và khác với `ma` trong tệp, vì tệp này công khai trên GitHub. Chỗ nào được đăng thành phòng thì giữ nguyên mã. Mất cơ sở dữ liệu là mất mã, nên hãy sao lưu.
 
 ### Giá và loại phòng

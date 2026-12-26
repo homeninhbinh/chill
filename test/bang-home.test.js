@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { inflateRawSync } from 'node:zlib';
+import { STAYS } from '../lib/cho-o.js';
+import { createApp } from '../server.js';
+
+// Đọc một tệp trong .xlsx theo đúng thứ tự các bản ghi mà excel.js viết ra.
+function unzip(data, wanted) {
+  for (let at = 0; data.readUInt32LE(at) === 0x04034b50;) {
+    const size = data.readUInt32LE(at + 18);
+    const start = at + 30 + data.readUInt16LE(at + 26);
+    if (data.toString('utf8', at + 30, start) === wanted) return inflateRawSync(data.subarray(start, start + size)).toString();
+    at = start + size;
+  }
+}
+
+test('bảng Home chỉ tải được khi đã đăng nhập, có tên, toạ độ thật và liên hệ đã nạp', async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'bang-home-'));
+  const app = createApp({ dataDir, adminPassword: 'mat-khau-thu-nghiem' });
+  await new Promise((resolve) => { app.server.listen(0, '127.0.0.1', resolve); });
+  t.after(() => {
+    app.server.close();
+    app.server.closeAllConnections();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  const call = (method, path, body, cookie = '') => fetch(`${base}/api/quan-tri/${path}`, {
+    method, headers: { 'X-Quan-Tri': '1', Cookie: cookie }, body: body && JSON.stringify(body),
+  });
+  const [stay] = STAYS;
+  const contact = { name: stay.ten, lat: stay.lat, lng: stay.lng, phone: '0900000001', address: '=1+1 & <ngõ>', link: '' };
+  assert.equal((await call('GET', 'bang-home.xlsx')).status, 401);
+  assert.equal((await call('PUT', 'lien-he', [contact])).status, 401);
+
+  const login = await call('POST', 'dang-nhap', { password: 'mat-khau-thu-nghiem' });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await login.json()).contacts, 0);
+  assert.equal((await call('PUT', 'lien-he', [{ ...contact, name: 'Không có' }], cookie)).status, 400);
+  const saved = await (await call('PUT', 'lien-he', [contact, { ...contact, name: 'Không có' }], cookie)).json();
+  assert.equal(saved.saved, 1);
+  assert.equal(saved.contacts, 1);
+
+  const file = await call('GET', 'bang-home.xlsx', undefined, cookie);
+  assert.equal(file.status, 200);
+  assert.equal(file.headers.get('cache-control'), 'no-store');
+  const sheet = unzip(Buffer.from(await file.arrayBuffer()), 'xl/worksheets/sheet1.xml');
+  assert.equal(sheet.match(/<row /g).length, STAYS.length + 1);
+  const row = sheet.match(/<row .*?<\/row>/g).find((one) => one.includes('0900000001'));
+  assert.match(row, /Home \d{3}</);
+  for (const part of [stay.ten, `${stay.lat}, ${stay.lng}`, '=1+1 &amp; &lt;ngõ&gt;']) assert.ok(row.includes(part), part);
+  assert.doesNotMatch(sheet, /<f>/, 'không ô nào là công thức');
+
+  const { ma } = app.store.adminStay(/Home (\d+)/.exec(row)[1]);
+  assert.equal(app.store.adminStay(ma).phone, '0900000001');
+  const guest = await (await fetch(`${base}/api/cho-o`)).text();
+  assert.ok(!guest.includes('0900000001') && !guest.includes(stay.ten));
+});

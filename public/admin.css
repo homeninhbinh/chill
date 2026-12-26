@@ -44,6 +44,8 @@ body.qt { background: #f3f6f4; }
 .dang-nhap { max-width: 24rem; margin: 12vh auto 0; }
 .qt p + .tai-anh { margin-top: 1rem; }
 .tra-ma { margin-bottom: 2.5rem; }
+.bang-home { margin-top: 1.5rem; }
+.bang-home .nut-hang { margin-bottom: .6rem; }
 .loc-cho { margin: 1.5rem 0 .75rem; }
 .ds-cho li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #ccd8d3; }
 .ds-cho li > a { flex: none; }

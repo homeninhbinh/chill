@@ -292,6 +292,7 @@ const places = { all: [], picked: new Set(), search: '', area: '' };
 const searchable = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const isAdded = (place) => state.rooms.some((room) => room.name === place.name && room.note.includes(place.id));
 
+// Mở tệp danh sách chỗ ở. Máy chủ giữ lại điện thoại và địa chỉ để đưa vào bảng Home và ô tra mã.
 async function readPlaces(file) {
   let list;
   try {
@@ -303,6 +304,7 @@ async function readPlaces(file) {
     && Number.isFinite(item.lat) && Number.isFinite(item.lng);
   if (!Array.isArray(list) || !list.length || !list.every(valid)) throw new Error('Tệp này không phải danh sách chỗ ở.');
   Object.assign(places, { all: list, picked: new Set(), search: '', area: '' });
+  await api('PUT', 'lien-he', list.map(({ name, lat, lng, phone, address, link }) => ({ name, lat, lng, phone, address, link })));
 }
 
 async function addDrafts() {
@@ -343,6 +345,8 @@ function codeLookup() {
       const place = `${stay.lat}, ${stay.lng}`;
       result.replaceChildren(
         el('p', {}, el('b', {}, `${stay.home}: ${stay.ten}`), `, ${[stay.loai, stay.khu].filter(Boolean).join(', ')}`),
+        stay.phone && el('p', {}, 'Điện thoại: ', el('a', { href: `tel:${stay.phone.split(/[,;]/)[0].replace(/[^\d+]/g, '')}` }, stay.phone)),
+        stay.address && el('p', {}, `Địa chỉ: ${stay.address}`),
         el('p', { className: 'nut-hang' },
           el('a', { href: `https://www.google.com/maps/search/?api=1&query=${stay.lat},${stay.lng}`, target: '_blank', rel: 'noopener noreferrer' }, 'Mở vị trí trên Google Maps'),
           el('button', { type: 'button', className: 'nut', onclick: action(() => api('POST', 'phong', {
@@ -356,20 +360,37 @@ function codeLookup() {
     el('h2', {}, 'Tra mã Home'),
     el('p', {}, 'Khách chỉ thấy mã và vị trí lệch 50 đến 100 m. Khách nhắn mã nào thì gõ vào đây để xem tên và vị trí thật.'),
     el('form', { className: 'hang', onsubmit: look }, el('label', { className: 'o' }, el('span', {}, 'Mã khách nhắn'), input), el('button', { className: 'nut' }, 'Tra')),
-    result);
+    result,
+    homeTable());
 }
 
-function placesTab() {
+function placesPicker(done) {
   const picker = el('input', { type: 'file', accept: '.json,application/json' });
   picker.addEventListener('change', async () => {
     try {
       await readPlaces(picker.files[0]);
-      notice = null;
+      done();
     } catch (error) {
       say(error.message, true);
     }
     draw();
   });
+  return picker;
+}
+
+// Cả bảng ghép mã với tên và vị trí thật. Điện thoại và địa chỉ có sau khi mở tệp danh sách một lần.
+function homeTable() {
+  return el('div', { className: 'bang-home' },
+    el('p', { className: 'nut-hang' }, el('a', { className: 'nut', href: '/api/quan-tri/bang-home.xlsx', download: 'bang-home.xlsx' }, 'Tải bảng Home về Excel')),
+    el('p', {}, 'Bảng có mã, tên thật và vị trí thật của mọi Home. Đừng gửi bảng này cho khách.'),
+    state.contacts === 0 && [
+      el('p', {}, 'Muốn có thêm điện thoại và địa chỉ thì mở tệp danh-sach-cho-o.json, chỉ cần một lần.'),
+      el('label', { className: 'tai-anh' }, 'Mở tệp danh sách', placesPicker(() => say(`Đã thêm điện thoại và địa chỉ của ${state.contacts} Home. Bạn tải lại bảng nhé.`))),
+    ]);
+}
+
+function placesTab() {
+  const picker = placesPicker(() => { notice = null; });
   const head = [
     el('h1', {}, 'Chỗ ở khác'),
     el('p', {}, 'Đánh dấu những chỗ bạn đang hợp tác rồi thêm vào nháp. Khách chưa thấy gì cho tới khi bạn mở phòng và chọn cho khách xem.'),

@@ -10,6 +10,7 @@ import { createRoads } from './lib/duong-di.js';
 import { PlaceError } from './lib/geo.js';
 import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
 import { ImageError } from './lib/images.js';
+import { homeTableFile } from './lib/bang-home.js';
 import { InputError, openStore } from './lib/store.js';
 import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
 import { guidePage, guidePages, sightPage, tripPage } from './lib/trang.js';
@@ -18,6 +19,7 @@ import { adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPag
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
 const MAX_IMAGE = 15 * 1024 * 1024;
 const MAX_JSON = 100 * 1024;
+const MAX_LIST = 2 * 1024 * 1024;
 
 const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
@@ -79,10 +81,10 @@ async function readBody(req, limit) {
   return Buffer.concat(chunks);
 }
 
-async function readJson(req) {
+async function readJson(req, limit = MAX_JSON) {
   let value;
   try {
-    value = JSON.parse((await readBody(req, MAX_JSON)).toString('utf8'));
+    value = JSON.parse((await readBody(req, limit)).toString('utf8'));
   } catch (error) {
     if (error instanceof HttpError) throw error;
   }
@@ -275,7 +277,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   }
 
   function adminState() {
-    return { rooms: store.adminRooms(), sights: store.sights(), settings: store.settings() };
+    return { rooms: store.adminRooms(), sights: store.sights(), settings: store.settings(), contacts: store.contactCount() };
   }
 
   async function adminApi(req, res, path) {
@@ -295,12 +297,20 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       return sendJson(req, res, 200, {}, { 'Set-Cookie': auth.logout(req) });
     }
 
+    if (path === '/bang-home.xlsx' && method === 'GET') {
+      return send(req, res, 200, homeTableFile(store.homeTable()), {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': 'attachment; filename="bang-home.xlsx"',
+      });
+    }
+
     const [, kind, id, action] = path.split('/');
     const found = (ok) => { if (!ok) throw new HttpError(404, 'Không tìm thấy mục này.'); };
     const extra = {};
     switch (`${method} ${kind}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {
       case 'GET du-lieu': break;
       case 'GET cho-o/:id': extra.stay = store.adminStay(id); found(extra.stay); break;
+      case 'PUT lien-he': extra.saved = store.saveContacts(await readJson(req, MAX_LIST)); break;
       case 'PUT cai-dat': store.saveSettings(await readJson(req)); break;
       case 'POST phong': extra.id = store.createRoom(await readJson(req)); break;
       case 'PUT phong/:id': found(store.updateRoom(id, await readJson(req))); break;
