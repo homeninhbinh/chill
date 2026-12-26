@@ -149,6 +149,6 @@
 }
 
 /* Cụm chỗ ở khi nhìn xa */
-.bd-cum { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #b4512f; box-shadow: 0 1px 5px rgb(12 51 47 / .35); color: #fff; font: 600 .8125rem/1 'Be Vietnam Pro', sans-serif; cursor: pointer; }
+.bd-cum { z-index: 12; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #b4512f; box-shadow: 0 1px 5px rgb(12 51 47 / .35); color: #fff; font: 600 .8125rem/1 'Be Vietnam Pro', sans-serif; cursor: pointer; }
 .bd-cum-to { width: 2.75rem; height: 2.75rem; font-size: .9375rem; }
 .bd-cum:hover { background: #963f21; }
