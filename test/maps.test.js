@@ -175,8 +175,9 @@ test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá và v�
   assert.equal(shown.length, STAYS.length);
   assert.equal(new Set(shown.map((stay) => stay.ma)).size, shown.length);
   const codes = new Map();
+  const listed = new Map(app.store.db.prepare('SELECT code, stay FROM codes').all().map((row) => [row.code, row.stay]));
   for (const stay of shown) {
-    const real = STAYS.find((item) => item.ma === app.store.db.prepare('SELECT stay FROM codes WHERE code = ?').get(stay.ma).stay);
+    const real = STAYS.find((item) => item.ma === listed.get(stay.ma));
     codes.set(real.ma, stay.ma);
     assert.deepEqual(Object.keys(stay), ['ma', 'ten', 'loai', 'khu', 'lat', 'lng', 'radius', 'gia', 'giaDen', 'nguonGia']);
     assert.equal(stay.ten, real.ten);
