@@ -249,8 +249,12 @@ button, input, textarea { font: inherit; color: inherit; }
 .cuon tbody th { font-weight: 600; }
 .cuon small { color: var(--xam); font-weight: 400; }
 .bang-cheo thead th { min-width: 5.5rem; }
+.cuon .nhom { padding-top: 1.4rem; color: var(--nuoc); font-weight: 700; }
+.xa-hon { max-width: 34rem; margin-top: 1.25rem; }
+.xa-hon summary { padding: .7rem 0; font-weight: 600; cursor: pointer; }
 .cuoi-lk { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1.25rem; }
 .gan-day { padding: 0 var(--le) 1.5rem; }
+.bang-km b { white-space: nowrap; }
 .bang-km small { color: var(--xam); }
 .lich-o { margin-top: 1.2rem; }
 
@@ -288,6 +292,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .chuyen label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .chuyen label > span { display: flex; align-items: center; gap: .7rem; height: 100%; min-height: 3.4rem; padding: .5rem .7rem; border: 2px solid #b9c8c3; border-radius: 12px; background: #fff; }
 .chuyen input:checked + span { border-color: var(--nuoc); background: #ffe58a; }
+.chuyen input:disabled { cursor: not-allowed; }
+.chuyen input:disabled + span { opacity: .5; }
 .chuyen input:focus-visible + span { outline: 3px solid var(--ngoc); outline-offset: 2px; }
 .o-diem .tron { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: #1d4a45; object-fit: cover; }
 .o-diem .tron svg { width: 60%; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }

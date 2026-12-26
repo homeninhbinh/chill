@@ -11,7 +11,7 @@ export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matc
 // Hai khung nằm lọt trong các ô đã cắt một chút, để không gọi nhầm ô kế bên.
 const AREA = [105.4689, 19.9735, 106.1717, 20.6326];
 const DETAIL = [105.79840, 20.13850, 106.03990, 20.36520];
-const STREETS = [105.7201, 20.0601, 106.1199, 20.4399];
+const STREETS = [105.6901, 20.0601, 106.1715, 20.5899];
 
 export const collection = (features) => ({ type: 'FeatureCollection', features });
 export const feature = (type, coordinates, properties = {}) => ({ type: 'Feature', properties, geometry: { type, coordinates } });

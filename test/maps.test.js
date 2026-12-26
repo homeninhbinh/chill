@@ -195,7 +195,7 @@ test('chỗ ở khác chỉ ra ngoài với mã, loại, khu và vị trí gần
 
   const legs = await (await get(`/api/duong-di?cho=${shown[0].ma}`)).json();
   assert.deepEqual(Object.keys(legs[0]), ['id', 'km', 'minutes', 'line']);
-  assert.equal(legs.length, 7);
+  assert.equal(legs.length, 19);
   assert.equal((await get('/api/duong-di?cho=99999')).status, 404);
   assert.equal((await get('/api/duong-di?cho=2&lat=20')).status, 400);
   assert.equal((await get('/api/quan-tri/cho-o/1')).status, 401);

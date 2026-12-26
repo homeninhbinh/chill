@@ -74,7 +74,7 @@ Mỗi Home có một khoảng giá (thấp nhất, cao nhất) và danh sách lo
 
 ### Dữ liệu bản đồ
 
-Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, nên trình duyệt của khách không gọi sang web khác. Dữ liệu chỉ có quanh Ninh Bình.
+Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, nên trình duyệt của khách không gọi sang web khác. Đường và nhà cửa có từ Cúc Phương tới Đền Trần (Nam Định), từ Kim Sơn tới Tam Chúc.
 
 | Phần | Nguồn |
 | --- | --- |
@@ -104,7 +104,8 @@ python cat-anh-dia-hinh.py ../../public/ban-do-nen
 
 ## SEO và công cụ AI
 
-- `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`.
+- `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`. Nơi miễn phí hoặc chưa rõ giá có nguồn riêng trong `sources`.
+- Thêm một điểm chơi: thêm dòng vào `SIGHTS` trong `lib/geo.js` và mục cùng mã trong `GUIDE` của `lib/diem-choi.js`. Mỗi chuyến xếp nhiều nhất 8 điểm (`MAX_STOPS`).
 - `lib/seo.js` tạo dữ liệu có cấu trúc, `/sitemap.xml`, `/robots.txt` và `/llms.txt`. Các tệp này chỉ có khi đặt `PUBLIC_URL` (trừ `/robots.txt`).
 - Phòng không có toạ độ hay địa chỉ trong dữ liệu có cấu trúc. Phòng mẫu không vào sitemap và có `noindex`.
 - Để Google biết web nhanh hơn: vào [Google Search Console](https://search.google.com/search-console), thêm `https://nb.ap.vn`, chọn cách xác minh "Thẻ HTML", dán thẻ vào `/quan-tri`, mục **Cài đặt**, rồi gửi `sitemap.xml`. [Bing Webmaster](https://www.bing.com/webmasters) làm tương tự.

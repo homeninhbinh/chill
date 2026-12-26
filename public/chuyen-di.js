@@ -18,6 +18,8 @@ const only = section.dataset.phong;
 const fullButton = section.querySelector('[data-kin]');
 const COLORS = ['#0b63e5', '#cf4a12', '#7a3fc0'];
 
+const central = data.sights.filter(({ far }) => !far).map(lngLat);
+
 let trip = data.trip;
 let map = null;
 let picked = null;
@@ -50,7 +52,7 @@ function drawTrip({ instant = false } = {}) {
   const lines = trip.days.flatMap(({ line }) => line);
   const chosen = data.sights.filter((sight) => stops.has(sight.id)).map(lngLat);
   const points = [...lines, ...chosen];
-  look(map, boundsOf(points.length ? points : data.sights.map(lngLat)), { instant, padding: { bottom: 36 } });
+  look(map, boundsOf(points.length ? points : central), { instant, padding: { bottom: 36 } });
   flyButton.hidden = lines.length < 2;
 
   const source = map.getSource('chuyen');
@@ -232,13 +234,23 @@ async function update() {
   }
 }
 
+// Máy chủ chỉ xếp được chừng này điểm một chuyến, nên khoá các ô còn lại khi đã đủ.
+function limitPicks() {
+  const boxes = [...form.querySelectorAll('[name=diem]')];
+  const enough = boxes.filter(({ checked }) => checked).length >= Number(form.dataset.nhieuNhat);
+  for (const input of boxes) input.disabled = enough && !input.checked;
+  form.querySelector('[data-du]').hidden = !enough;
+}
+
 form.classList.add('tu-xep');
+limitPicks();
+form.addEventListener('change', limitPicks);
 form.addEventListener('change', update);
 form.addEventListener('submit', (event) => { event.preventDefault(); update(); });
 
 async function open() {
   const opened = await openMap({
-    box, bounds: boundsOf(data.sights.map(lngLat)), cooperative: true, sights: data.sights,
+    box, bounds: boundsOf(central), cooperative: true, sights: data.sights,
     sources: { chuyen: { type: 'geojson', data: collection([]) } },
     lines: [
       { id: 'chuyen-vien', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9 } },

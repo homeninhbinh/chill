@@ -27,7 +27,7 @@ let selected = { kind: 'tat-ca' };
 let filter = null;
 const sightPins = new Map();
 const roomPins = new Map();
-const START = boundsOf([...data.sights, ...data.rooms.map((room) => room.place)].map(lngLat));
+const START = boundsOf([...data.sights.filter(({ far }) => !far), ...data.rooms.map((room) => room.place)].map(lngLat));
 const arrange = () => tidy(document.querySelector('.bd-khung'), [...roomPins.values(), ...sightPins.values()]);
 const empty = () => ({ type: 'geojson', data: collection([]) });
 // Phần bản đồ đang bị ô tìm kiếm và bảng thông tin che.

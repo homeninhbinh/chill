@@ -5,7 +5,7 @@ import { stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
-import { DEFAULT_TRIP, MAX_DAYS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
+import { DEFAULT_TRIP, MAX_DAYS, MAX_STOPS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
 import { createRoads } from './lib/duong-di.js';
 import { PlaceError } from './lib/geo.js';
 import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
@@ -180,6 +180,8 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   function readTrip(query, { rooms, sights }) {
     const asked = new Set([...query.getAll('diem'), ...query.getAll('gan')]);
     let chosen = sights.filter((sight) => asked.has(sight.id));
+    const cut = chosen.length > MAX_STOPS;
+    chosen = chosen.slice(0, MAX_STOPS);
     if (!chosen.length && !query.has('ngay')) chosen = sights.filter((sight) => DEFAULT_TRIP.includes(sight.id));
     const days = Math.min(MAX_DAYS, Math.max(1, Number.parseInt(query.get('ngay'), 10) || 1));
     if (!chosen.length) return { chosen, days, plan: null, ranked: rooms.map((room) => ({ room, plan: null })), lines: [] };
@@ -187,7 +189,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const pick = ranked.find((item) => item.room.id === query.get('phong')) ?? ranked[0];
     const home = pick?.room.place;
     const plan = pick?.plan ?? planTrip({ sights: chosen, days, ride });
-    return { chosen, days, plan, ranked, room: pick?.room, lines: tripPaths({ home, plan, roads }) };
+    return { chosen, cut, days, plan, ranked, room: pick?.room, lines: tripPaths({ home, plan, roads }) };
   }
 
   // Trang gọi khi khách đổi lựa chọn. Có `trang=phong` thì chỉ xếp cho đúng phòng đó.
@@ -391,7 +393,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const { PORT = '3000', DATA_DIR = './data', ADMIN_PASSWORD, PUBLIC_URL = '', TRUST_PROXY } = process.env;
   const { GOOGLE_MAPS_BROWSER_KEY, GOOGLE_MAP_ID, GOOGLE_ROUTES_SERVER_KEY } = process.env;
-  const { server, adminEnabled } = createApp({
+  const { server, store, adminEnabled } = createApp({
     dataDir: DATA_DIR,
     adminPassword: ADMIN_PASSWORD,
     publicUrl: PUBLIC_URL.replace(/\/+$/, ''),
@@ -399,7 +401,11 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     google: { browserKey: GOOGLE_MAPS_BROWSER_KEY, mapId: GOOGLE_MAP_ID, routesKey: GOOGLE_ROUTES_SERVER_KEY },
   });
   if (!adminEnabled) console.warn(`Trang quản trị đang tắt: hãy đặt ADMIN_PASSWORD từ ${MIN_PASSWORD} ký tự trở lên trong .env.`);
-  server.listen(Number(PORT), () => console.log(`Web chạy ở cổng ${PORT}`));
+  server.listen(Number(PORT), () => {
+    console.log(`Web chạy ở cổng ${PORT}`);
+    // Tính sẵn đường tới mọi điểm, để khách đầu tiên không phải chờ vài giây.
+    store.publicRooms();
+  });
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => { server.close(() => process.exit(0)); server.closeAllConnections(); });
   }

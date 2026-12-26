@@ -54,25 +54,32 @@ for row in pq.read_table(Path(sys.argv[1]) / 'segment.parquet').to_pylist():
     if forward or backward:
         edges += [(first, last, part, SPEED[row['class']], forward, backward) for first, last, part in pieces(row)]
 
-# Chỉ giữ mạng đường lớn nhất, bỏ các mẩu đường rời không nối với đâu.
-parent = {}
+# Chỉ giữ những nơi vừa đi tới được vừa đi ra được theo đúng chiều. Mẩu đường rời và đường một chiều
+# bị cắt ở mép vùng sẽ làm điểm nằm cạnh nó không có đường tới.
+roads_out, roads_in = defaultdict(list), defaultdict(list)
+for first, last, _, _, forward, backward in edges:
+    if forward:
+        roads_out[first].append(last)
+        roads_in[last].append(first)
+    if backward:
+        roads_out[last].append(first)
+        roads_in[first].append(last)
 
 
-def root(node):
-    parent.setdefault(node, node)
-    while parent[node] != node:
-        parent[node] = parent[parent[node]]
-        node = parent[node]
-    return node
+def reach(start, roads):
+    seen, waiting = {start}, [start]
+    while waiting:
+        for node in roads[waiting.pop()]:
+            if node not in seen:
+                seen.add(node)
+                waiting.append(node)
+    return seen
 
 
-for first, last, *_ in edges:
-    parent[root(first)] = root(last)
-sizes = defaultdict(int)
-for first, *_ in edges:
-    sizes[root(first)] += 1
-main = max(sizes, key=sizes.get)
-edges = [edge for edge in edges if root(edge[0]) == main]
+# Vài nút đông đường nhất chắc chắn có nút nằm trong mạng chính.
+busy = sorted(roads_out, key=lambda node: len(roads_out[node]), reverse=True)[:20]
+main = max((reach(node, roads_out) & reach(node, roads_in) for node in busy), key=len)
+edges = [edge for edge in edges if edge[0] in main and edge[1] in main]
 
 numbers = {}
 packed = []

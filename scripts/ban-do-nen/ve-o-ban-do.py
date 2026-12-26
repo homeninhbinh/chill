@@ -17,7 +17,7 @@ import pyarrow.parquet as pq
 import shapely
 from shapely.ops import linemerge
 
-AREA = shapely.box(105.72, 20.06, 106.12, 20.44)
+AREA = shapely.box(105.69, 20.06, 106.1716, 20.59)
 # Nhà cửa chỉ vẽ ở khu khách hay đi, để dữ liệu nhẹ.
 CENTRE = shapely.box(105.79840, 20.13850, 106.03990, 20.36520)
 ZOOMS = range(10, 15)

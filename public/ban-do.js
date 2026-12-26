@@ -81,7 +81,8 @@ async function overview() {
     look(room.place, Math.max(5000, room.sights[3].km * 3200));
   }
 
-  const middle = (key) => (Math.min(...data.sights.map((s) => s[key])) + Math.max(...data.sights.map((s) => s[key]))) / 2;
+  const central = data.sights.filter(({ far }) => !far);
+  const middle = (key) => (Math.min(...central.map((s) => s[key])) + Math.max(...central.map((s) => s[key]))) / 2;
   const START = { center: { lat: middle('lat'), lng: middle('lng') }, range: 19000, tilt: 55 };
 
   document.addEventListener('click', (event) => {
