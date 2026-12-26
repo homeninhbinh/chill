@@ -247,3 +247,31 @@ test('lịch theo giờ đến, giờ về và thứ tự khách tự xếp', as
     assert.doesNotMatch(days, /Để web xếp lại|lên đường lúc/);
   }
 });
+
+test('thẻ phòng cho vuốt tối đa 5 ảnh, che biển hiệu thì ảnh cũ mất hẳn', async () => {
+  const id = (await (await admin('POST', 'phong', { ...SHOWN, name: 'Nhà Nhiều Ảnh', price_max: 900000, guests: 30 })).json()).id;
+  const added = [];
+  for (let i = 0; i < 6; i++) added.push((await (await admin('POST', `phong/${id}/anh`, photo)).json()).id);
+  await admin('PUT', `anh/${added[0]}/nho`, photo);
+  const page = await (await get('/?diem=tam-coc&ngay=1')).text();
+  const card = page.split('<li class="phong').find((one) => one.includes(roomUrl(id))).split('</li>')[0];
+  assert.equal(card.match(/<img /g).length, 5);
+  assert.match(card, /một phòng một đêm/);
+  assert.match(card, /Cả Home ở được tối đa 30 khách/);
+
+  const [before] = app.store.publicRoom(id).photos;
+  assert.equal((await get(`/api/quan-tri/anh/${added[0]}`, { method: 'PUT', headers: { 'X-Quan-Tri': '1' }, body: photo })).status, 401);
+  assert.equal((await admin('PUT', `anh/${added[0]}`, photo)).status, 200);
+  const [now] = app.store.publicRoom(id).photos;
+  assert.notEqual(now.file, before.file);
+  assert.equal(now.small, null);
+  for (const file of [before.file, before.small]) assert.equal((await get(`/anh/${file}`)).status, 404);
+  await admin('DELETE', `phong/${id}`);
+});
+
+test('nhắc khi một ngày có hai tuyến thuyền', async () => {
+  const lich = async (query) => (await (await get(`/api/chuyen-di?${query}`)).json()).days;
+  assert.match(await lich('diem=trang-an&diem=tam-coc&ngay=1'), /đều đi thuyền, cộng lại khoảng 5 giờ/);
+  assert.doesNotMatch(await lich('diem=trang-an&diem=tam-coc&ngay=2'), /đều đi thuyền/);
+  assert.doesNotMatch(await (await get('/')).text(), /đều đi thuyền/, 'chuyến gợi ý sẵn chỉ có một tuyến thuyền');
+});

@@ -43,6 +43,20 @@ if (gallery && viewer?.showModal) {
   viewer.addEventListener('close', () => links[current].focus());
 }
 
+// Ảnh ở thẻ phòng: điện thoại thì vuốt, máy tính thì bấm mũi tên. Thẻ có thể được thay mới nên nghe ở cả trang.
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-luot-toi]');
+  if (!button) return;
+  const strip = button.closest('.phong').querySelector('[data-luot]');
+  const count = strip.children.length;
+  const next = (Math.round(strip.scrollLeft / strip.clientWidth) + Number(button.dataset.luotToi) + count) % count;
+  strip.scrollTo({ left: next * strip.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+});
+document.addEventListener('scroll', ({ target }) => {
+  if (!target.matches?.('[data-luot]')) return;
+  target.parentElement.querySelector('[data-dem-anh]').textContent = `${Math.round(target.scrollLeft / target.clientWidth) + 1} trên ${target.children.length}`;
+}, { capture: true, passive: true });
+
 // Hỏi phòng: khách điền ngày và số khách, web ghép vào tin nhắn soạn sẵn, bấm nút là chép tin rồi mở Zalo.
 const zalo = import(`/zalo.js${new URL(document.currentScript.src).search}`);
 const askForm = () => document.querySelector('[data-hoi]');
@@ -68,7 +82,7 @@ function compose() {
   ].filter(Boolean).join(', ');
   const [low, high] = [ask.dataset.gia, ask.dataset.giaDen].map((one) => one && (nights * one).toLocaleString('vi-VN'));
   ask.querySelector('[data-tam-tinh]').textContent = nights && low
-    ? `Tạm tính ${nights} đêm: ${high ? `từ ${low}đ đến ${high}đ` : `${low}đ`}` : '';
+    ? `Tạm tính một phòng ${nights} đêm: ${high ? `từ ${low}đ đến ${high}đ` : `${low}đ`}` : '';
   // Khách đã tự sửa tin thì giữ nguyên chữ của khách.
   if (edited) return;
   const [first, ...rest] = base.split('\n');

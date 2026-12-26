@@ -72,6 +72,10 @@ Cũng ở đó có nút **Tải bảng Home về Excel**: mọi mã kèm tên, v
 
 Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và không cấp lại cho chỗ khác. Mã của các chỗ trong `lib/cho-o.json` được xếp ngẫu nhiên và khác với `ma` trong tệp, vì tệp này công khai trên GitHub. Chỗ nào được đăng thành phòng thì giữ nguyên mã. Mất cơ sở dữ liệu là mất mã, nên hãy sao lưu.
 
+### Ảnh thật của Home
+
+Nên có 3 đến 5 ảnh cho mỗi Home. Khách vuốt xem 5 ảnh đầu ngay ở thẻ phòng, xem hết ở trang phòng. Ảnh thấy biển hiệu hoặc số nhà thì bấm **Che biển hiệu** dưới ảnh trong `/quan-tri`, kéo một khung lên chỗ cần che rồi lưu. Ảnh cũ bị xoá khỏi máy chủ.
+
 ### Giá và loại phòng
 
 Mỗi Home có một khoảng giá (thấp nhất, cao nhất) và danh sách loại phòng, mỗi dòng một loại. Web không giữ giá riêng của từng loại: khách chọn loại phòng, tin Zalo soạn sẵn ghi loại đó và hỏi giá chính xác.

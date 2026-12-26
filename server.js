@@ -331,6 +331,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       case 'PUT phong/:id': found(store.updateRoom(id, await readJson(req))); break;
       case 'DELETE phong/:id': found(store.deleteRoom(id)); break;
       case 'POST phong/:id/anh': extra.id = store.addPhoto(id, await readBody(req, MAX_IMAGE)); found(extra.id); break;
+      case 'PUT anh/:id': found(store.replacePhoto(id, await readBody(req, MAX_IMAGE))); break;
       case 'PUT anh/:id/nho': found(store.setSmallPhoto(id, await readBody(req, MAX_IMAGE))); break;
       case 'PUT anh/:id/bia': found(store.makeCover(id)); break;
       case 'DELETE anh/:id': found(store.deletePhoto(id)); break;
@@ -402,6 +403,8 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
 
   const server = createServer((req, res) => {
     for (const [name, value] of Object.entries(SECURITY)) res.setHeader(name, value);
+    // Trình duyệt nhớ 30 ngày là web này chỉ mở bằng https.
+    if (publicUrl.startsWith('https://')) res.setHeader('Strict-Transport-Security', 'max-age=2592000');
     handle(req, res).catch((error) => {
       const known = error instanceof InputError || error instanceof PlaceError || error instanceof ImageError;
       const status = known ? 400 : error instanceof RouteError ? 502 : error.status ?? 500;
