@@ -254,7 +254,7 @@ test('thẻ phòng cho vuốt tối đa 5 ảnh, che biển hiệu thì ảnh c�
   for (let i = 0; i < 6; i++) added.push((await (await admin('POST', `phong/${id}/anh`, photo)).json()).id);
   await admin('PUT', `anh/${added[0]}/nho`, photo);
   const page = await (await get('/?diem=tam-coc&ngay=1')).text();
-  const card = page.split('<li class="phong').find((one) => one.includes(roomUrl(id))).split('</li>')[0];
+  const card = page.split('<li class="phong').slice(1).find((one) => one.includes(roomUrl(id))).split('</li>')[0];
   assert.equal(card.match(/<img /g).length, 5);
   assert.match(card, /một phòng một đêm/);
   assert.match(card, /Cả Home ở được tối đa 30 khách/);
