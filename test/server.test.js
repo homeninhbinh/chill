@@ -96,6 +96,23 @@ test('mọi phòng có mã Home riêng, mã không đổi và không cấp lại
   app.store.deleteRoom(second);
 });
 
+test('Home nhiều loại phòng hiện khoảng giá và tên loại, tin soạn sẵn hỏi giá chính xác', async () => {
+  const response = await admin('POST', 'phong', { ...HIDDEN, price: 500000, price_max: 1200000, types: 'Phòng đôi\nBungalow <b>\n' });
+  const { id } = await response.json();
+  const room = app.store.publicRoom(id);
+  assert.deepEqual([room.price, room.priceMax, room.types], [500000, 1200000, ['Phòng đôi', 'Bungalow <b>']]);
+  const page = await (await get(room.url)).text();
+  assert.match(page, /Từ <b>500\.000đ<\/b> đến <b>1\.200\.000đ<\/b> một đêm/);
+  assert.match(page, /<option>Bungalow &lt;b&gt;<\/option>/);
+  assert.match(page, /giá chính xác là bao nhiêu/);
+  assert.match(page, /"@type":"AggregateOffer".*"lowPrice":500000,"highPrice":1200000/);
+  assert.match(await (await get('/ban-do')).text(), /"price":"từ 500\.000đ"/);
+  app.store.deleteRoom(id);
+
+  assert.equal((await admin('POST', 'phong', { ...HIDDEN, price: 500000, price_max: 400000 })).status, 400);
+  assert.equal((await admin('POST', 'phong', { ...HIDDEN, types: 'Phòng của Bà Tư, nhà của bà tư' })).status, 400);
+});
+
 test('không cho lưu khi phần khách đọc được có tên thật', async () => {
   const response = await admin('POST', 'phong', { ...HIDDEN, description: 'Đến nhà của bà Tư chơi nhé.' });
   assert.equal(response.status, 400);

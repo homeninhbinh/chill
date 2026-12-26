@@ -121,21 +121,22 @@ function filePicker(label, { multiple = false, onFiles }) {
   return el('label', { className: 'tai-anh' }, caption, input);
 }
 
-// Tiện nghi hay gặp: bấm để thêm hoặc bỏ một dòng, đỡ phải gõ trên điện thoại.
-const COMMON = ['Điều hoà', 'Nước nóng', 'Wi-Fi', 'Ban công', 'Chỗ đỗ xe', 'Cho thuê xe máy', 'Xe đạp miễn phí', 'Bữa sáng', 'Bể bơi', 'Bếp nấu ăn'];
-function amenityChips() {
-  const box = el('div', { className: 'chon-nhanh', role: 'group', ariaLabel: 'Tiện nghi hay gặp' });
-  const input = () => box.closest('form').elements.amenities;
+// Mục hay gặp: bấm để thêm hoặc bỏ một dòng, đỡ phải gõ trên điện thoại.
+const TYPES = ['Phòng đôi', 'Phòng 2 giường', 'Phòng gia đình', 'Bungalow', 'Phòng tập thể', 'Nguyên căn'];
+const AMENITIES = ['Điều hoà', 'Nước nóng', 'Wi-Fi', 'Ban công', 'Chỗ đỗ xe', 'Cho thuê xe máy', 'Xe đạp miễn phí', 'Bữa sáng', 'Bể bơi', 'Bếp nấu ăn'];
+function chips(name, common, label) {
+  const box = el('div', { className: 'chon-nhanh', role: 'group', ariaLabel: label });
+  const input = () => box.closest('form').elements[name];
   const lines = () => input().value.split('\n').map((line) => line.trim()).filter(Boolean);
   const mark = () => {
     const current = lines();
     for (const chip of box.children) chip.setAttribute('aria-pressed', current.includes(chip.textContent));
   };
-  box.append(...COMMON.map((name) => el('button', { type: 'button', onclick: () => {
+  box.append(...common.map((item) => el('button', { type: 'button', onclick: () => {
     const current = lines();
-    input().value = (current.includes(name) ? current.filter((line) => line !== name) : [...current, name]).join('\n');
+    input().value = (current.includes(item) ? current.filter((line) => line !== item) : [...current, item]).join('\n');
     mark();
-  } }, name)));
+  } }, item)));
   queueMicrotask(() => { mark(); input().addEventListener('input', mark); });
   return box;
 }
@@ -162,9 +163,12 @@ function field(label, name, value, { type = 'text', hint, secret, ...props } = {
 }
 
 // Giá có nhiều số 0, nên đọc lại cho dễ kiểm tra.
-function showMoney({ currentTarget }) {
-  const value = Number(currentTarget.value);
-  currentTarget.closest('label').querySelector('small').textContent = value ? `${value.toLocaleString('vi-VN')}đ một đêm` : 'Để trống thì hiện "Hỏi giá qua Zalo".';
+function priceField(label, name, value, hint) {
+  const read = (number) => (Number(number) ? `${Number(number).toLocaleString('vi-VN')}đ một đêm` : hint);
+  return field(label, name, value, {
+    type: 'number', min: 1, step: 1, inputMode: 'numeric', hint: read(value),
+    oninput: ({ currentTarget }) => { currentTarget.closest('label').querySelector('small').textContent = read(currentTarget.value); },
+  });
 }
 
 const roomForm = {
@@ -182,15 +186,19 @@ const roomForm = {
     },
     field('Tên thật', 'name', room.name, { required: true, maxLength: 80, hint: room.id ? `Chỉ bạn thấy. Khách thấy "${room.home}".` : 'Chỉ bạn thấy. Khách thấy một mã như "Home 001", web tự đặt khi bạn lưu.' }),
     el('div', { className: 'hang' },
-      field('Giá một đêm (đồng)', 'price', room.price, { type: 'number', min: 1, step: 1, inputMode: 'numeric', hint: 'Để trống thì hiện "Hỏi giá qua Zalo".', oninput: showMoney }),
-      field('Số khách tối đa', 'guests', room.guests, { type: 'number', min: 1, max: 100, inputMode: 'numeric' })),
+      priceField('Giá thấp nhất một đêm', 'price', room.price, 'Đồng. Để trống thì hiện "Hỏi giá qua Zalo".'),
+      priceField('Giá cao nhất một đêm', 'price_max', room.price_max, 'Đồng. Chỉ có một giá thì để trống.')),
+    el('div', { className: 'o' },
+      field('Các loại phòng', 'types', room.types, { type: 'textarea', rows: 3, maxLength: 1000, hint: 'Mỗi dòng một loại, không cần ghi giá. Khách hỏi giá từng loại qua Zalo.' }),
+      chips('types', TYPES, 'Loại phòng hay gặp')),
     el('div', { className: 'hang' },
+      field('Số khách tối đa', 'guests', room.guests, { type: 'number', min: 1, max: 100, inputMode: 'numeric' }),
       field('Giường', 'beds', room.beds, { maxLength: 80, placeholder: '1 giường đôi' }),
       field('Khu vực', 'area', room.area, { maxLength: 80, placeholder: 'Gần Tam Cốc' })),
     field('Mô tả', 'description', room.description, { type: 'textarea', rows: 5, maxLength: 5000 }),
     el('div', { className: 'o' },
       field('Tiện nghi', 'amenities', room.amenities, { type: 'textarea', rows: 4, maxLength: 2000, hint: 'Mỗi dòng một tiện nghi. Bấm các nút dưới đây để thêm nhanh.' }),
-      amenityChips()),
+      chips('amenities', AMENITIES, 'Tiện nghi hay gặp')),
     el('fieldset', {},
       el('legend', {}, 'Vị trí'),
       el('p', {}, 'Khách chỉ thấy khu vực gần đúng, không thấy toạ độ và địa chỉ. Chốt xong bạn tự gửi vị trí qua Zalo.'),

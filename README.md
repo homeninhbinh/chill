@@ -68,6 +68,10 @@ Khách thấy mọi chỗ ở bằng mã như **Home 001**, kể cả trong đư
 
 Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và không cấp lại cho chỗ khác. Mã của các chỗ trong `lib/cho-o.json` được xếp ngẫu nhiên và khác với `ma` trong tệp, vì tệp này công khai trên GitHub. Chỗ nào được đăng thành phòng thì giữ nguyên mã. Mất cơ sở dữ liệu là mất mã, nên hãy sao lưu.
 
+### Giá và loại phòng
+
+Mỗi Home có một khoảng giá (thấp nhất, cao nhất) và danh sách loại phòng, mỗi dòng một loại. Web không giữ giá riêng của từng loại: khách chọn loại phòng, tin Zalo soạn sẵn ghi loại đó và hỏi giá chính xác.
+
 ### Dữ liệu bản đồ
 
 Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, nên trình duyệt của khách không gọi sang web khác. Dữ liệu chỉ có quanh Ninh Bình.

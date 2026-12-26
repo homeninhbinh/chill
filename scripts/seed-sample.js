@@ -12,7 +12,7 @@ const ROOMS = [
     photos: ['room-deluxe', 'gallery-pool', 'gallery-common', 'gallery-garden', 'gallery-mountain'],
   },
   {
-    name: 'Phòng mẫu Mái Lá', price: 1200000, guests: 4, beds: '2 giường đôi', area: 'Gần Tràng An',
+    name: 'Phòng mẫu Mái Lá', price: 600000, price_max: 1200000, types: 'Phòng đôi\nPhòng gia đình', guests: 4, beds: '2 giường đôi', area: 'Gần Tràng An',
     description: 'Phòng gia đình lợp gỗ, có chỗ ngồi chung và ban công nhìn ra núi.',
     amenities: 'Điều hoà\nNước nóng\nWi-Fi\nBan công\nChỗ đỗ xe',
     place: '20.2461, 105.9242', address: 'Địa chỉ mẫu cần giấu, Ninh Bình', note: 'Ghi chú mẫu, khách không thấy.', published: true,

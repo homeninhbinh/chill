@@ -54,7 +54,7 @@ let edited = false;
 function compose() {
   const ask = askForm();
   if (!ask) return;
-  const { den, ve, khach } = ask.elements;
+  const { loai, den, ve, khach } = ask.elements;
   if (den.value) {
     const next = new Date(new Date(den.value).getTime() + DAY).toISOString().slice(0, 10);
     ve.min = next;
@@ -66,13 +66,13 @@ function compose() {
     ve.value && `${den.value ? 'về' : 'Ngày về'} ${shortDate(ve.value)}`,
     khach.value && `${khach.value} khách`,
   ].filter(Boolean).join(', ');
-  const price = Number(ask.dataset.gia);
-  ask.querySelector('[data-tam-tinh]').textContent = nights && price
-    ? `Tạm tính ${nights} đêm: ${(nights * price).toLocaleString('vi-VN')}đ` : '';
+  const [low, high] = [ask.dataset.gia, ask.dataset.giaDen].map((one) => one && (nights * one).toLocaleString('vi-VN'));
+  ask.querySelector('[data-tam-tinh]').textContent = nights && low
+    ? `Tạm tính ${nights} đêm: ${high ? `từ ${low}đ đến ${high}đ` : `${low}đ`}` : '';
   // Khách đã tự sửa tin thì giữ nguyên chữ của khách.
   if (edited) return;
   const [first, ...rest] = base.split('\n');
-  ask.querySelector('[data-tin]').value = [first, facts && `${facts.charAt(0).toUpperCase()}${facts.slice(1)}.`, ...rest].filter(Boolean).join('\n');
+  ask.querySelector('[data-tin]').value = [first, loai?.value && `Loại phòng: ${loai.value}.`, facts && `${facts.charAt(0).toUpperCase()}${facts.slice(1)}.`, ...rest].filter(Boolean).join('\n');
 }
 
 function prepare(saved) {
@@ -80,7 +80,9 @@ function prepare(saved) {
   if (!ask) return;
   const now = new Date();
   ask.elements.den.min = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  for (const [name, value] of Object.entries(saved ?? {})) ask.elements[name].value = value;
+  for (const [name, value] of Object.entries(saved ?? {})) if (ask.elements[name]) ask.elements[name].value = value;
+  // Chuyến mới có thể gợi ý Home khác, không có loại phòng đã chọn.
+  if (ask.elements.loai?.selectedIndex === -1) ask.elements.loai.value = '';
   compose();
 }
 
@@ -90,9 +92,9 @@ document.addEventListener('input', (event) => {
   if (!ask) return;
   if (event.target.matches('[data-tin]')) edited = true;
   else {
-    const { den, ve, khach } = ask.elements;
+    const { loai, den, ve, khach } = ask.elements;
     compose();
-    saved = { den: den.value, ve: ve.value, khach: khach.value };
+    saved = { loai: loai?.value ?? '', den: den.value, ve: ve.value, khach: khach.value };
   }
 });
 document.addEventListener('submit', (event) => { if (event.target.matches('[data-hoi]')) event.preventDefault(); });
