@@ -153,3 +153,34 @@
 .bd-cum { z-index: 12; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #b4512f; box-shadow: 0 1px 5px rgb(12 51 47 / .35); color: #fff; font: 600 .8125rem/1 'Be Vietnam Pro', sans-serif; cursor: pointer; }
 .bd-cum-to { width: 2.75rem; height: 2.75rem; font-size: .9375rem; }
 .bd-cum:hover { background: #963f21; }
+
+/* Bộ ảnh của chỗ ở */
+/* Nút nằm trên góc ảnh đầu, đứng yên khi khách vuốt dãy ảnh. */
+.bd .bd-xem-anh { position: relative; display: block; width: fit-content; min-height: 2.5rem; margin: -3.1rem 0 .6rem .6rem; padding: 0 .9rem; border: 0; background: rgb(255 255 255 / .94); font-size: .875rem; }
+.bd .bd-xem-anh[hidden] { display: none; }
+.ba { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #0c1f1c; color: #fff; }
+.ba[open] { display: flex; flex-direction: column; }
+.ba [hidden] { display: none; }
+.ba-dau { display: flex; align-items: center; gap: .5rem; padding: max(.6rem, env(safe-area-inset-top)) .8rem .6rem 1rem; }
+.ba-dau > div { flex: 1; min-width: 0; }
+.ba-dau h2 { overflow: hidden; margin: 0; font-size: 1.0625rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ba-dem { margin: 0; color: #c9d8d4; font-size: .875rem; }
+.ba button { border: 0; color: inherit; font: inherit; cursor: pointer; }
+.ba :focus-visible { outline: 3px solid #ffe58a; outline-offset: -3px; }
+.ba .ba-lon { outline: 0; }
+.ba-chu { min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; background: rgb(255 255 255 / .16); }
+.ba-dong, .ba-nut { position: relative; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: rgb(255 255 255 / .16); }
+.ba-dong::before, .ba-dong::after { content: ''; position: absolute; top: calc(50% - 1px); left: .85rem; right: .85rem; height: 2px; background: #fff; transform: rotate(45deg); }
+.ba-dong::after { transform: rotate(-45deg); }
+.ba-luoi { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 15rem), 1fr)); align-content: start; gap: 4px; overflow-y: auto; margin: 0; padding: 0 4px 1rem; list-style: none; }
+.ba-luoi button { display: block; width: 100%; padding: 0; background: #17332e; }
+.ba-luoi img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.ba-lon { flex: 1; display: flex; min-height: 0; overflow: auto hidden; overscroll-behavior-x: contain; margin: 0; padding: 0; list-style: none; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.ba-lon li { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.ba-lon img { width: 100%; height: 100%; object-fit: contain; }
+.ba-nut { display: none; position: absolute; top: calc(50% - 1.4rem); background: rgb(12 31 28 / .7); }
+.ba-nut::before { content: ''; position: absolute; top: 1rem; left: 1.15rem; width: .7rem; height: .7rem; border: solid #fff; border-width: 2px 0 0 2px; transform: rotate(-45deg); }
+.ba-toi::before { left: .9rem; transform: rotate(135deg); }
+.ba-lui { left: 1rem; }
+.ba-toi { right: 1rem; }
+@media (hover: hover) { .ba-nut { display: block; } }

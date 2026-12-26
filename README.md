@@ -51,7 +51,7 @@ Danh sách lấy từ lớp địa điểm của [Overture Maps](https://overtur
 
 ## Bản đồ
 
-Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang `/chuyen-di` và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang chủ (cũng là `/ban-do`) là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Lúc đầu chỉ hiện chỗ ở đã có ảnh, tắt nút **Có ảnh** thì hiện hết. Nhìn xa thì các chỗ gần nhau gộp thành cụm có ghi số. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
+Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang `/chuyen-di` và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang chủ (cũng là `/ban-do`) là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Chỉ hiện các chỗ ở được chọn. Nhìn xa thì các chỗ gần nhau gộp thành cụm có ghi số. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
 
 Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên xã, điểm chơi và chỗ ở. Nút **Vệ tinh 3D** chuyển sang ảnh vệ tinh trên địa hình; dữ liệu của kiểu này chỉ tải khi khách bấm.
 
@@ -66,7 +66,7 @@ Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên x
 
 ### Mã Home
 
-Khách thấy tên của mọi chỗ ở kèm một mã như **Home 001**, vì có nhiều chỗ trùng tên. Địa chỉ, điện thoại và ghi chú chỉ có trong `/quan-tri`. Khách nhắn tên hoặc mã qua Zalo thì vào mục **Phòng**, gõ vào ô **Tra chỗ ở và nhập giá**. Trang `/cho-o` liệt kê mọi chỗ theo khu và có ô tìm tên.
+Khách thấy tên của các chỗ ở được chọn kèm một mã như **Home 001**, vì có nhiều chỗ trùng tên. Địa chỉ, điện thoại và ghi chú chỉ có trong `/quan-tri`. Khách nhắn tên hoặc mã qua Zalo thì vào mục **Phòng**, gõ vào ô **Tra chỗ ở và nhập giá**. Trang `/cho-o` liệt kê các chỗ đó theo khu và có ô tìm tên.
 
 Cũng ở đó có nút **Tải bảng Home về Excel**: mọi mã kèm tên, vị trí và link Google Maps. Điện thoại và địa chỉ không nằm trong kho mã, nên chủ web mở tệp `danh-sach-cho-o.json` trong trang quản trị một lần, máy chủ giữ lại trong bảng `contacts`.
 
@@ -184,11 +184,11 @@ Không chạy `docker compose down -v`, vì `-v` xoá volume chứa toàn bộ d
 bash scripts/nap-anh.sh /thư-mục-có-các-tệp-tar
 ```
 
-Mỗi chỗ có tối đa 5 ảnh, ảnh đầu là ảnh bìa. Nạp lại một chỗ thì ảnh của chỗ đó được thay. Tệp nằm trong `anh-cho-o` của thư mục dữ liệu và không nằm trong bản sao lưu, nên hãy giữ tệp tar. Phòng đã đăng mà chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã.
+Mỗi chỗ có tối đa 50 ảnh, ảnh đầu là ảnh bìa. Thẻ trên bản đồ có 6 ảnh đầu và nút mở cả bộ (`public/bo-anh.js`), ảnh chỉ tải khi khách xem tới. Nạp lại một chỗ thì ảnh của chỗ đó được thay. Tệp nằm trong `anh-cho-o` của thư mục dữ liệu và không nằm trong bản sao lưu, nên hãy giữ tệp tar. Phòng đã đăng mà chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã.
 
 ## Khách thấy gì
 
-- Khách chỉ thấy chỗ ở và phòng đã có ít nhất một ảnh. Chỗ chưa có ảnh vẫn nằm trong trang quản trị, thêm ảnh là tự hiện.
+- Khách chỉ thấy các chỗ ở được đánh dấu trong mục **Homestay trên web** của trang quản trị, và phải có ít nhất một ảnh. Lúc đầu là 50 chỗ trong `lib/nha-chon.json`, chọn theo số sao, số đánh giá và số ảnh. Tệp này chỉ dùng một lần khi tạo bảng `stay_picks`, sau đó sửa trong trang quản trị. Bỏ dấu chỉ ẩn, ảnh và giá vẫn giữ. Phòng tự đăng thì chỉ cần có ảnh.
 - Tên, ảnh, khoảng giá và vị trí của các chỗ đang hiện đều công khai. Địa chỉ, điện thoại chủ nhà và ghi chú riêng thì không. Khách liên hệ qua Zalo của web.
 - Chỗ có `gan: true` trong `lib/cho-o.json` là chỗ có toạ độ chưa đáng tin: lệch hơn 100 m so với nguồn khác, trùng toạ độ với từ hai chỗ khác, hoặc rơi xuống nước. Chỗ đó hiện một chấm gần đúng (`roughPlace` trong `lib/geo.js`), kèm vòng tròn. Kiểm tra lại toạ độ rồi thì xoá `gan`.
 - `lib/cho-dat.bin.gz` đánh dấu nước, đất và nhà cửa, tạo bằng `scripts/ban-do-nen/ve-cho-dat.py`.

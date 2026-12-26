@@ -448,7 +448,7 @@ function codeLookup() {
         el('p', {}, el('b', {}, `${stay.home}: ${stay.ten}`), `, ${[stay.loai, stay.khu].filter(Boolean).join(', ')}`),
         stay.phone && el('p', {}, 'Điện thoại: ', el('a', { href: `tel:${stay.phone.split(/[,;]/)[0].replace(/[^\d+]/g, '')}` }, stay.phone)),
         stay.address && el('p', {}, `Địa chỉ: ${stay.address}`),
-        !stay.photos && el('p', {}, 'Chỗ này chưa có ảnh nên khách chưa thấy.'),
+        el('p', {}, !stay.photos ? 'Chỗ này chưa có ảnh nên khách chưa thấy.' : stay.picked ? 'Khách đang thấy chỗ này trên web.' : 'Chỗ này đang ẩn. Muốn hiện thì vào mục Homestay trên web.'),
         stay.source && el('p', {}, `Khách đang thấy giá tham khảo theo ${stay.source}. Lưu giá mới ở dưới thì thay bằng giá của bạn.`),
         stayPriceForm(stay),
         el('p', { className: 'nut-hang' },
@@ -463,7 +463,7 @@ function codeLookup() {
   };
   return el('section', { className: 'tra-ma' },
     el('h2', {}, 'Tra chỗ ở và nhập giá'),
-    el('p', {}, 'Khách thấy tên, ảnh, khoảng giá và vị trí của các chỗ đã có ảnh. Gõ tên hoặc mã vào đây để xem số điện thoại, địa chỉ và nhập giá.'),
+    el('p', {}, 'Khách thấy tên, ảnh, khoảng giá và vị trí của các chỗ được chọn trong mục Homestay trên web. Gõ tên hoặc mã vào đây để xem số điện thoại, địa chỉ và nhập giá.'),
     el('form', { className: 'hang', onsubmit: look }, el('label', { className: 'o' }, el('span', {}, 'Tên hoặc mã'), input), el('button', { className: 'nut' }, 'Tra')),
     result,
     homeTable());
@@ -565,6 +565,66 @@ function placesTab() {
   ];
 }
 
+// Chọn homestay khách thấy trên web. Bỏ chọn chỉ ẩn đi, ảnh và giá vẫn giữ.
+const picks = { all: null, search: '', area: '', onlyShown: true };
+
+function picksTab() {
+  const list = el('ul', { className: 'ds-chon' });
+  const count = el('p', { role: 'status' });
+  const total = el('b', {});
+  const drawList = () => {
+    const words = searchable(picks.search).split(/\s+/).filter(Boolean);
+    const found = picks.all.filter((stay) => stay.bia && (!picks.onlyShown || words.length || stay.chon) && (!picks.area || stay.khu === picks.area)
+      && words.every((word) => searchable(`${stay.ten} home ${stay.ma}`).includes(word)));
+    total.textContent = `Khách đang thấy ${picks.all.filter((stay) => stay.chon && stay.bia).length} homestay.`;
+    count.textContent = found.length > 100 ? `${found.length} chỗ, đang hiện 100 chỗ đầu. Gõ tên hoặc chọn khu để thu hẹp.` : `${found.length} chỗ`;
+    list.replaceChildren(...found.slice(0, 100).map((stay) => el('li', {}, el('label', {},
+      el('img', { src: `/anh/${stay.bia}`, alt: '', width: 80, height: 60, loading: 'lazy' }),
+      el('span', {}, el('b', {}, stay.ten), [stay.loai, stay.khu].filter(Boolean).join(', ')),
+      el('input', {
+        type: 'checkbox', checked: stay.chon, ariaLabel: `Hiện ${stay.ten} cho khách`,
+        onchange: async (event) => {
+          const box = event.currentTarget;
+          box.disabled = true;
+          try {
+            await api('PUT', `cho-o/${stay.ma}/chon`, { chon: box.checked });
+            stay.chon = box.checked;
+            say(stay.chon ? `Khách đã thấy ${stay.ten}.` : `Đã ẩn ${stay.ten}. Ảnh và giá vẫn giữ.`);
+            total.textContent = `Khách đang thấy ${picks.all.filter((one) => one.chon && one.bia).length} homestay.`;
+          } catch (error) {
+            box.checked = stay.chon;
+            say(error.message, true);
+          }
+          box.disabled = false;
+          drawNotice();
+        },
+      })))));
+  };
+  const box = el('div', {}, el('p', {}, 'Đang mở danh sách…'));
+  const open = () => {
+    const areas = [...new Set(picks.all.filter((stay) => stay.bia).map((stay) => stay.khu))].sort((a, b) => a.localeCompare(b, 'vi'));
+    box.replaceChildren(
+      el('div', { className: 'hang loc-cho' },
+        el('label', { className: 'o' }, el('span', {}, 'Tìm tên để thêm hoặc bỏ'),
+          el('input', { type: 'search', value: picks.search, oninput: (event) => { picks.search = event.currentTarget.value; drawList(); } })),
+        el('label', { className: 'o' }, el('span', {}, 'Khu vực'),
+          el('select', { onchange: (event) => { picks.area = event.currentTarget.value; drawList(); } },
+            el('option', { value: '' }, 'Tất cả'),
+            areas.map((area) => el('option', { value: area, selected: area === picks.area }, area))))),
+      el('label', { className: 'chon' },
+        el('input', { type: 'checkbox', checked: picks.onlyShown, onchange: (event) => { picks.onlyShown = event.currentTarget.checked; drawList(); } }),
+        el('span', {}, 'Chỉ xem chỗ đang hiện cho khách')),
+      count, list);
+    drawList();
+  };
+  api('GET', 'cho-o').then(({ stays }) => { picks.all = stays; open(); }, (error) => box.replaceChildren(el('p', { className: 'loi' }, error.message)));
+  return [
+    el('h1', {}, 'Homestay trên web'),
+    el('p', {}, total, ' Đánh dấu là khách thấy, bỏ dấu là ẩn. Chỗ chưa có ảnh không nằm trong danh sách này.'),
+    box,
+  ];
+}
+
 function settingsTab() {
   return [
     el('h1', {}, 'Cài đặt'),
@@ -603,7 +663,7 @@ function draw() {
   if (!state) {
     app.replaceChildren(loginView());
   } else {
-    const tabs = { phong: ['Phòng', roomsTab], 'chon-cho': ['Chỗ ở khác', placesTab], diem: ['Điểm du lịch', sightsTab], 'cai-dat': ['Cài đặt', settingsTab] };
+    const tabs = { phong: ['Phòng', roomsTab], 'tren-web': ['Homestay trên web', picksTab], 'chon-cho': ['Chỗ ở khác', placesTab], diem: ['Điểm du lịch', sightsTab], 'cai-dat': ['Cài đặt', settingsTab] };
     app.replaceChildren(
       el('nav', {},
         Object.entries(tabs).map(([id, [label]]) => el('button', { type: 'button', 'aria-current': view.tab === id && 'page', onclick: () => go({ tab: id, roomId: null }) }, label)),

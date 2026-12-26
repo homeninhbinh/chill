@@ -78,3 +78,9 @@ body.qt { background: #f3f6f4; }
   .ds-diem li > .o-trong { display: none; }
 }
 .tra-ds button { width: 100%; padding: .7rem 0; border: 0; border-bottom: 1px solid #ccd8d3; background: none; font: inherit; text-align: left; cursor: pointer; }
+.ds-chon { margin: 0; padding: 0; list-style: none; }
+.ds-chon label { display: flex; align-items: center; gap: .75rem; min-height: 4.25rem; padding: .5rem 0; border-bottom: 1px solid #ccd8d3; cursor: pointer; }
+.ds-chon img { flex: none; border-radius: 6px; object-fit: cover; }
+.ds-chon span { flex: 1; min-width: 0; }
+.ds-chon b { display: block; font-weight: 600; }
+.ds-chon input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--ngoc); }

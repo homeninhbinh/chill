@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -64,8 +64,21 @@ test('bảng Home chỉ tải được khi đã đăng nhập, có toạ độ t
   const { stays } = await (await call('GET', 'cho-o', undefined, cookie)).json();
   assert.equal(stays.length, STAYS.length, 'trang quản trị tra được cả chỗ chưa có ảnh');
   assert.equal((await call('GET', 'cho-o')).status, 401);
-  // Coi như mọi chỗ đều đã có ảnh.
+  // Coi như mọi chỗ đều đã có ảnh. Lúc đầu khách chỉ thấy các chỗ trong nha-chon.json.
   app.store.db.exec("INSERT INTO stay_photos SELECT stay, 0, 'a.webp', 'b.webp', 4, 3, 4 FROM codes WHERE stay IS NOT NULL");
+  const { length: firstPicks } = JSON.parse(readFileSync(new URL('../lib/nha-chon.json', import.meta.url)));
+  assert.equal(app.store.publicStays().length, firstPicks);
+  const hidden = stays.find(({ chon }) => !chon).ma;
+  const seenPhotos = async () => (await (await fetch(`${base}/api/cho-o/${hidden}/anh`)).json()).length;
+  assert.equal(await seenPhotos(), 0, 'chỗ không được chọn thì khách không lấy được ảnh');
+  assert.equal((await fetch(`${base}/api/duong-di?cho=${hidden}`)).status, 404);
+  assert.equal((await call('PUT', `cho-o/${hidden}/chon`, { chon: true })).status, 401);
+  assert.equal((await call('PUT', 'cho-o/999999/chon', { chon: true }, cookie)).status, 404);
+  assert.equal((await call('PUT', `cho-o/${hidden}/chon`, { chon: true }, cookie)).status, 200);
+  assert.deepEqual([app.store.publicStays().length, await seenPhotos()], [firstPicks + 1, 1]);
+  await call('PUT', `cho-o/${hidden}/chon`, { chon: false }, cookie);
+  assert.deepEqual([app.store.publicStays().length, app.store.adminStay(hidden).photos], [firstPicks, 1], 'bỏ chọn chỉ ẩn, không xoá ảnh');
+  app.store.db.exec('INSERT OR IGNORE INTO stay_picks SELECT stay FROM codes WHERE stay IS NOT NULL');
   assert.equal(app.store.adminStay(ma).phone, '0900000001');
   const guest = await (await fetch(`${base}/api/cho-o`)).text();
   assert.doesNotMatch(guest, /0900000001|ngõ/);

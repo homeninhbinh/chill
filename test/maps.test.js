@@ -177,6 +177,7 @@ test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá, ảnh 
   assert.deepEqual(await (await get('/api/cho-o')).json(), [], 'chưa có ảnh thì khách chưa thấy');
   // Coi như mọi chỗ đều đã có ảnh.
   app.store.db.exec("INSERT INTO stay_photos SELECT stay, 0, 'a.webp', 'b.webp', 4, 3, 4 FROM codes WHERE stay IS NOT NULL");
+  app.store.db.exec('INSERT OR IGNORE INTO stay_picks SELECT stay FROM codes WHERE stay IS NOT NULL');
   const text = await (await get('/api/cho-o')).text();
   const shown = JSON.parse(text);
   assert.equal(shown.length, STAYS.length);

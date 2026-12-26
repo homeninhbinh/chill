@@ -2,9 +2,9 @@
 // Chỗ ở có `radius` lớn hơn 0 là chưa chắc vị trí: chấm chỉ gần đúng, chỗ thật nằm trong vòng tròn.
 
 const VERSION = new URL(import.meta.url).search;
-const [{ pin, ring }, { sendToZalo }, { dragSheet }, {
+const [{ pin, ring }, { sendToZalo }, { dragSheet }, { leftGallery, openGallery }, {
   BLUE, boundsOf, collection, feature, lngLat, look, names, openMap, reducedMotion, reliefButton, sayFailed, settled, showArea, small, stackLevels, tidy,
-}] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
+}] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/bo-anh.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
 const box = document.getElementById('ban-do');
@@ -86,8 +86,8 @@ const KEEP = { type: 'symbol', layout: { 'text-field': '●', 'text-font': ['Be 
 const dots = [
   { id: 'cho-o', source: 'cho_o', type: 'circle', paint: {
     'circle-color': '#b4512f', 'circle-stroke-color': '#ffffff',
-    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 12, 4, 15, 8],
-    'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 2],
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 4.5, 12, 6.5, 15, 9],
+    'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 1.5, 13, 2],
   } },
   // Phóng gần thì hiện tên. Chỗ chật thì tên nào không vừa sẽ tự ẩn.
   { ...names('cho-o-ten', 'cho_o', true, {
@@ -173,10 +173,13 @@ function bring(point, zoom = 0) {
 
 const placeOf = ({ kind, item }) => (kind === 'phong' ? item.place : item);
 
-// Ảnh của chỗ ở chỉ tải khi khách mở thẻ.
+// Ảnh của chỗ ở chỉ tải khi khách mở thẻ. Thẻ có vài ảnh đầu, đủ cả bộ thì nằm trong bo-anh.js.
+const STRIP = 6;
 async function showPhotos(stay) {
   const list = document.querySelector('[data-cho-anh]');
   const note = document.querySelector('[data-cho-ghi]');
+  const more = document.querySelector('[data-xem-anh]');
+  more.hidden = true;
   list.replaceChildren();
   note.textContent = `${stay.nguonGia ? `Giá tham khảo theo ${stay.nguonGia}, có thể khác theo ngày. ` : ''}${stay.radius ? 'Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ' : ''}Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở và hỏi đường vào.`;
   const response = await fetch(`/api/cho-o/${stay.ma}/anh`).catch(() => null);
@@ -184,12 +187,19 @@ async function showPhotos(stay) {
   if (selected.item !== stay) return;
   list.hidden = !photos.length;
   list.scrollLeft = 0;
-  list.append(...photos.map(({ file, small, width, smallWidth }, i) => {
+  more.hidden = photos.length <= STRIP;
+  more.textContent = `Xem cả ${photos.length} ảnh`;
+  more.onclick = () => openGallery({ title: stay.ten, photos });
+  list.append(...photos.slice(0, STRIP).map(({ file, small, width, smallWidth }, i) => {
     const picture = Object.assign(document.createElement('img'), {
-      sizes: '17rem', srcset: `/anh/${small} ${smallWidth}w, /anh/${file} ${width}w`, src: `/anh/${small}`,
+      loading: 'lazy', sizes: '17rem', srcset: `/anh/${small} ${smallWidth}w, /anh/${file} ${width}w`, src: `/anh/${small}`,
       alt: `${stay.ten}, ảnh ${i + 1} trên ${photos.length}`, width: 320, height: 240,
     });
     const link = Object.assign(document.createElement('a'), { href: `/anh/${file}`, target: '_blank', rel: 'noopener' });
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      openGallery({ title: stay.ten, photos, start: i });
+    });
     link.append(picture);
     const row = document.createElement('li');
     row.append(link);
@@ -476,8 +486,10 @@ document.addEventListener('change', ({ target }) => {
   filter[target.dataset.loc] = target.value;
   applyFilter();
 });
-addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
-addEventListener('popstate', () => { if (selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false }); });
+addEventListener('keydown', (event) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close(); });
+addEventListener('popstate', () => {
+  if (!leftGallery() && selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false });
+});
 
 async function loadStays() {
   const response = await fetch(`/api/cho-o${VERSION}`);

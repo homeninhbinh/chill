@@ -26,16 +26,18 @@ test('nạp ảnh cho chỗ ở khi web đang chạy, nạp lại thì thay ản
   const stay = STAYS[2];
   const item = (count, change) => ({ name: stay.ten, lat: stay.lat, lng: stay.lng, photos: Array(count).fill({ file: 'a/1.webp', small: 'a/1.webp' }), ...change });
 
-  const said = load([item(7), item(1, { name: 'Không có chỗ này' }), item(1, { photos: [{ file: '../x', small: 'a/1.webp' }] })]);
-  assert.match(said, /Đã nạp 5 ảnh cho 1 chỗ ở/);
+  const said = load([item(52), item(1, { name: 'Không có chỗ này' }), item(1, { photos: [{ file: '../x', small: 'a/1.webp' }] })]);
+  assert.match(said, /Đã nạp 50 ảnh cho 1 chỗ ở/);
   assert.match(said, /Không có chỗ này: không khớp/);
   assert.match(said, /nằm ngoài thư mục/);
 
-  const seen = app.store.publicStays().filter(({ bia }) => bia);
+  assert.deepEqual(app.store.publicStays(), [], 'có ảnh nhưng chưa được chọn thì khách chưa thấy');
+  app.store.pickStay(app.store.adminStays().find(({ bia }) => bia).ma, true);
+  const seen = app.store.publicStays();
   assert.deepEqual(seen.map(({ ten }) => ten), [stay.ten]);
   const [{ ma, bia }] = seen;
   const photos = await (await fetch(`${base}/api/cho-o/${ma}/anh`)).json();
-  assert.equal(photos.length, 5);
+  assert.equal(photos.length, 50);
   assert.equal(photos[0].small, bia);
   for (const name of [photos[4].file, bia]) assert.equal((await fetch(`${base}/anh/${name}`)).headers.get('content-type'), 'image/webp');
   assert.ok((await (await fetch(`${base}/cho-o`)).text()).includes(`/anh/${bia}`));
@@ -44,7 +46,7 @@ test('nạp ảnh cho chỗ ở khi web đang chạy, nạp lại thì thay ản
   assert.ok(trip.includes(`/ban-do?cho=${ma}"`), 'chưa có phòng riêng thì gợi ý chỗ ở gần chuyến đi');
 
   const id = app.store.createRoom({ name: stay.ten, place: `${stay.lat}, ${stay.lng}`, published: true });
-  assert.equal(app.store.publicRoom(id).photos.length, 5, 'phòng chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã');
+  assert.equal(app.store.publicRoom(id).photos.length, 50, 'phòng chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã');
 
   load([item(2)]);
   assert.equal(app.store.stayPhotos(ma).length, 2);

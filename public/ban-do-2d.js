@@ -273,7 +273,7 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
   const shownStays = () => (stays.visible ? (data.cho_o?.features ?? []).filter(({ properties }) => !stays.kind || properties.loai === stays.kind) : []);
   const lines = (features, style) => features.map((item) => L.polyline(item.geometry.coordinates.map(latLng), { ...style(item.properties), renderer: painter, interactive: false }));
   const dot = (item, style) => L.circleMarker(latLng(item.geometry.coordinates), { color: '#ffffff', fillColor: '#c9552f', renderer: painter, interactive: false, ...style });
-  const dotSize = () => { const zoom = view.getZoom() - 1; return zoom < 12 ? 2.2 + Math.max(0, zoom - 10) * 0.9 : Math.min(8, 4 + (zoom - 12) * 1.33); };
+  const dotSize = () => { const zoom = view.getZoom() - 1; return Math.min(9, 4.5 + Math.max(0, zoom - 9) * 0.75); };
   const PAINT = {
     vung: (features) => features.map((item) => L.polygon(item.geometry.coordinates[0].map(latLng), { color: '#0b63e5', weight: 2, fillOpacity: 0.14, renderer: painter, interactive: false })),
     duong_di: (features) => [

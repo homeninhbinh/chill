@@ -337,6 +337,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       case 'GET du-lieu': break;
       case 'GET cho-o': extra.stays = store.adminStays(); break;
       case 'GET cho-o/:id': extra.stay = store.adminStay(id); found(extra.stay); break;
+      case 'PUT cho-o/:id/chon': found(store.pickStay(id, (await readJson(req)).chon === true)); extra.stays = store.adminStays(); break;
       case 'PUT cho-o/:id/gia': found(store.saveStayPrice(id, await readJson(req))); break;
       case 'PUT gia': extra.saved = store.saveStayPrices(await readJson(req, MAX_LIST)); break;
       case 'PUT lien-he': extra.saved = store.saveContacts(await readJson(req, MAX_LIST)); break;
@@ -378,7 +379,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       return sendJson(req, res, 200, store.publicStays(), { 'Cache-Control': 'public, max-age=300' });
     }
     const stayPhotos = /^\/api\/cho-o\/(\d{1,6})\/anh$/.exec(path);
-    if (stayPhotos && maps.free) return sendJson(req, res, 200, store.stayPhotos(stayPhotos[1]), { 'Cache-Control': 'public, max-age=300' });
+    if (stayPhotos && maps.free) return sendJson(req, res, 200, store.publicStay(stayPhotos[1]) ? store.stayPhotos(stayPhotos[1]) : [], { 'Cache-Control': 'public, max-age=300' });
     if (path === '/ban-do' || path === '/') {
       // Nút "Vị trí của tôi". Vị trí của khách chỉ dùng trong trình duyệt, không gửi về máy chủ.
       if (maps.free) allowLocation(res);
