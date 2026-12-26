@@ -348,7 +348,20 @@ function group(list, zoom) {
     if (near) near.items.push(stay);
     else groups.push({ x, y, items: [stay] });
   }
-  return { single: groups.filter(({ items }) => items.length < 3).flatMap(({ items }) => items), groups: groups.filter(({ items }) => items.length > 2) };
+  const single = groups.filter(({ items }) => items.length < 3).flatMap(({ items }) => items);
+  // Hai cụm nằm chạm nhau thì nhập làm một, để số không chồng lên số.
+  const merged = [];
+  for (let { items } of groups.filter((one) => one.items.length > 2)) {
+    for (let i = 0; i < merged.length; i += 1) {
+      const [lng, lat] = clusterSpot(items, zoom);
+      const [otherLng, otherLat] = merged[i].spot;
+      if (Math.hypot(lng - otherLng, (lat - otherLat) / Math.cos(lat * Math.PI / 180)) * scale >= 46) continue;
+      items = [...merged.splice(i, 1)[0].items, ...items];
+      i = -1;
+    }
+    merged.push({ items, spot: clusterSpot(items, zoom) });
+  }
+  return { single, groups: merged };
 }
 
 // Tâm của cụm, đẩy lệch ra một chút khi nằm đúng vào ghim chỗ chơi hay ghim phòng để số không bị che.
@@ -379,9 +392,9 @@ function drawStays() {
   map.getSource('cho_o').setData(collection(single.map((stay) => feature('Point', lngLat(stay), {
     ma: stay.ma, loai: stay.loai, ten: [shortName(stay.ten), stay.gia && shortPrice(stay)].filter(Boolean).join('\n'),
   }))));
-  const wanted = new Map(groups.map((one) => [`${zoom}:${one.items.map(({ ma }) => ma).join()}`, one.items]));
+  const wanted = new Map(groups.map((one) => [`${zoom}:${one.items.map(({ ma }) => ma).join()}`, one]));
   for (const [key, marker] of clusters) if (!wanted.has(key)) { marker.remove(); clusters.delete(key); }
-  for (const [key, items] of wanted) {
+  for (const [key, { items, spot }] of wanted) {
     if (clusters.has(key)) continue;
     const node = Object.assign(document.createElement('button'), { type: 'button', className: `bd-cum${items.length > 25 ? ' bd-cum-to' : ''}`, textContent: items.length });
     node.setAttribute('aria-label', `${items.length} chỗ ở, bấm để phóng gần`);
@@ -390,7 +403,7 @@ function drawStays() {
       event.stopPropagation();
       look(map, boundsOf(items.map(lngLat)), { padding: covered(), maxZoom: 15 });
     });
-    clusters.set(key, new Marker({ element: node, anchor: 'center', opacityWhenCovered: '1' }).setLngLat(clusterSpot(items, zoom)).addTo(map));
+    clusters.set(key, new Marker({ element: node, anchor: 'center', opacityWhenCovered: '1' }).setLngLat(spot).addTo(map));
   }
 }
 
