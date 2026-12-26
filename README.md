@@ -51,7 +51,7 @@ Danh sách lấy từ lớp địa điểm của [Overture Maps](https://overtur
 
 ## Bản đồ
 
-Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang chủ và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang `/ban-do` là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
+Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang `/chuyen-di` và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang chủ (cũng là `/ban-do`) là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Lúc đầu chỉ hiện chỗ ở đã có ảnh, tắt nút **Có ảnh** thì hiện hết. Nhìn xa thì các chỗ gần nhau gộp thành cụm có ghi số. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
 
 Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên xã, điểm chơi và chỗ ở. Nút **Vệ tinh 3D** chuyển sang ảnh vệ tinh trên địa hình; dữ liệu của kiểu này chỉ tải khi khách bấm.
 
@@ -118,6 +118,8 @@ python cat-anh-dia-hinh.py ../../public/ban-do-nen
 ## Giao diện và tranh minh hoạ
 
 Tranh ở trang chủ, ở từng điểm chơi và ở Home chưa có ảnh là hình tự vẽ bằng mã trong `scripts/ve-tranh.js`, không lấy từ web khác. Tải ảnh thật cho điểm chơi hoặc phòng trong `/quan-tri` thì web tự dùng ảnh thật thay tranh.
+
+Ảnh thật có giấy phép nằm ở `public/anh-diem/`, tác giả và giấy phép ghi trong `lib/anh-diem.js` và hiện ở trang `/nguon-anh`. Giấy phép bắt buộc ghi tên tác giả, nên không xoá các dòng này khi còn dùng ảnh. Ảnh bạn tải lên trong `/quan-tri` luôn được ưu tiên.
 
 Thêm một điểm chơi mới thì thêm một cảnh cùng mã vào `SCENES`, rồi chạy `node scripts/ve-tranh.js`. Màu của web nằm ở đầu `public/style.css`.
 
