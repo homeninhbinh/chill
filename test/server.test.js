@@ -228,3 +228,22 @@ test('khung hỏi phòng có ô giờ đến không bắt buộc', async () => {
     assert.match(page, /nhận phòng từ khoảng 14:00, mỗi nhà một khác/);
   }
 });
+
+test('lịch theo giờ đến, giờ về và thứ tự khách tự xếp', async () => {
+  const query = 'xep=tam-coc,hang-mua.trang-an&ngay=2&den=14&ve=16';
+  const page = await (await get(`${roomUrl(ids.shown)}?${query}`)).text();
+  assert.match(page, /Tới Home \d+, nhận phòng/);
+  assert.match(page, /lên đường lúc 16:00/);
+  assert.match(page, /Để web xếp lại/);
+  assert.match(page, /Ngày 1: 14:00 tới nơi, \d+:\d\d Tam Cốc, \d+:\d\d Hang Múa\./);
+  assert.ok(page.includes(`?${query.replaceAll('&', '&amp;')}`), 'tin Zalo có đường dẫn mở lại đúng lịch');
+  assert.match(page, /<option value="14" selected>14:00/);
+
+  const plan = async (search) => (await get(`/api/chuyen-di?${search}`)).json();
+  assert.equal((await plan(query)).map.order, 'tam-coc,hang-mua.trang-an');
+  for (const bad of ['xep=tam-coc,tam-coc&diem=tam-coc&ngay=1', 'diem=tam-coc&ngay=1&xep=khong-co', 'xep=a.b.c.tam-coc&diem=tam-coc&ngay=1&den=99&ve=x']) {
+    const { map, days } = await plan(bad);
+    assert.equal(map.order, 'tam-coc', bad);
+    assert.doesNotMatch(days, /Để web xếp lại|lên đường lúc/);
+  }
+});

@@ -205,10 +205,13 @@ function flash(node) {
 
 // Đổi lựa chọn: hỏi máy chủ, rồi thay các phần liên quan trong trang.
 let request = null;
+// Thứ tự khách tự đổi, dạng "hang-mua,trang-an.tam-coc". Trống thì web tự xếp.
+let order = new URLSearchParams(location.search).get('xep') ?? '';
 async function update() {
   request?.abort();
   request = new AbortController();
-  const query = new URLSearchParams(new FormData(form));
+  const query = new URLSearchParams([...new FormData(form)].filter(([, value]) => value));
+  if (order) query.set('xep', order);
   const address = query.toString();
   if (only) {
     query.set('trang', 'phong');
@@ -230,7 +233,7 @@ async function update() {
       note.textContent = text;
       flash(note);
     }
-    document.dispatchEvent(new CustomEvent('chuyen-doi', { detail: { message: next.message } }));
+    document.dispatchEvent(new CustomEvent('chuyen-doi', { detail: { message: next.message, arrive: form.elements.den.value } }));
     history.replaceState(null, '', `?${address}`);
     trip = next.map;
     if (map) {
@@ -287,6 +290,52 @@ clearButton.addEventListener('click', () => {
   sampleLinks[0].focus();
 });
 
+// Đổi thứ tự điểm. Điểm đầu ngày đưa lên trước thì sang cuối ngày hôm trước, và ngược lại.
+let touched = !only || /[?&](diem|xep)=/.test(location.search);
+const plan = section.querySelector('[data-lich]');
+section.classList.add('doi-duoc');
+plan.addEventListener('click', async (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (flight) stopFlight();
+  touched = true;
+  if (button.matches('[data-xep-lai]')) {
+    order = '';
+    return update();
+  }
+  const { id } = button.dataset;
+  const step = Number(button.dataset.doi);
+  const days = trip.order.split('.').map((day) => day.split(',').filter(Boolean));
+  while (days.length < Number(new FormData(form).get('ngay'))) days.push([]);
+  const day = days.findIndex((ids) => ids.includes(id));
+  const from = days[day].indexOf(id);
+  const to = from + step;
+  days[day].splice(from, 1);
+  if (to < 0) days[day - 1].push(id);
+  else if (to > days[day].length) days[day + 1].unshift(id);
+  else days[day].splice(to, 0, id);
+  order = days.map((ids) => ids.join(',')).join('.');
+  await update();
+  const moved = [...plan.querySelectorAll(`[data-id="${id}"]`)];
+  const next = moved.find((one) => Number(one.dataset.doi) === step && !one.disabled) ?? moved.find((one) => !one.disabled);
+  next?.focus({ preventScroll: true });
+  const row = next?.closest('li');
+  row?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'instant' : 'smooth' });
+  if (row) flash(row.querySelector('time'));
+});
+
+// Khách chọn giờ đến ngay trong khung hỏi phòng thì lịch ở trên cũng đổi, và khung vẫn đứng yên trên màn hình.
+document.addEventListener('gio-den', async ({ detail }) => {
+  form.elements.den.value = detail.hour;
+  if (!touched || !picks().length) return;
+  const place = () => document.querySelector('[data-hoi]').getBoundingClientRect().top;
+  const before = place();
+  await update();
+  const field = document.querySelector('[data-hoi] [name=gio]');
+  if (document.activeElement === document.body) field.focus({ preventScroll: true });
+  requestAnimationFrame(() => requestAnimationFrame(() => scrollBy({ top: place() - before, behavior: 'instant' })));
+});
+
 // Thanh 3 bước: tô đậm phần khách đang xem.
 const stepLinks = [...document.querySelectorAll('[data-buoc] a')];
 if (stepLinks.length) {
@@ -308,7 +357,12 @@ limitPicks();
 markSample();
 form.addEventListener('change', markSample);
 form.addEventListener('change', limitPicks);
-form.addEventListener('change', update);
+form.addEventListener('change', (event) => {
+  // Đổi điểm hoặc số ngày thì thứ tự cũ không còn đúng. Đổi giờ thì giữ.
+  if (!event.target.matches?.('select')) order = '';
+  touched = true;
+  update();
+});
 form.addEventListener('submit', (event) => { event.preventDefault(); update(); });
 
 async function open() {

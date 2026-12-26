@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_STOPS, planTrip, rankRooms, rideWith, tripPaths } from '../lib/chuyen-di.js';
-import { GUIDE, ticketTotal } from '../lib/diem-choi.js';
+import { GUIDE, TIMES, ticketTotal } from '../lib/diem-choi.js';
 import { createRoads } from '../lib/duong-di.js';
 import { GROUPS, SIGHTS, distanceKm } from '../lib/geo.js';
 
@@ -69,6 +69,38 @@ test('phố cổ luôn đi cuối ngày và không sớm hơn 17:00', () => {
   assert.ok(evening.start > 16 * 60 && evening.steps.length === 1);
 });
 
+test('lịch bắt đầu từ giờ khách đến và về kịp giờ khách về', () => {
+  const sights = pick('hang-mua', 'tam-coc', 'bich-dong', 'trang-an', 'hoa-lu');
+  const { days } = planTrip({ home: TAM_COC, sights, days: 2, ride, arrive: 14 * 60, leave: 16 * 60 });
+  assert.equal(days.length, 2);
+  assert.equal(days[0].start, 14 * 60);
+  assert.ok(days[0].steps[0].at >= 14 * 60 + 30, 'có thời gian nhận phòng');
+  assert.ok(days[1].back <= 16 * 60 && !days[1].overEnd);
+  assert.deepEqual(days.flatMap(stops).sort(), sights.map(({ id }) => id).sort());
+  assert.ok(days.flatMap(({ steps }) => steps).every((step) => !step.late));
+});
+
+test('đến tối muộn và về sớm thì để trống hai ngày đó', () => {
+  const { days } = planTrip({ home: TAM_COC, sights: pick('hang-mua', 'trang-an'), days: 3, ride, arrive: 20 * 60, leave: 10 * 60 });
+  assert.deepEqual(days.map((day) => stops(day).length), [0, 2, 0]);
+  assert.deepEqual(tripPaths({ home: TAM_COC, plan: { days }, roads }).map((line) => line.length > 0), [false, true, false]);
+});
+
+test('điểm chưa mở cửa thì đợi, tới lúc đã muộn thì báo', () => {
+  const plan = (order) => planTrip({ home: TAM_COC, sights: order, days: 1, ride, orders: [order] }).days[0];
+  const bears = plan(pick('bao-ton-gau'));
+  assert.ok(bears.steps[0].at >= TIMES['bao-ton-gau'].open);
+  const late = plan(pick('bai-dinh', 'thung-ui', 'trang-an', 'tam-coc'));
+  assert.deepEqual(stops(late), ['bai-dinh', 'thung-ui', 'trang-an', 'tam-coc'], 'giữ đúng thứ tự khách tự xếp');
+  assert.equal(late.steps.at(-1).late, true);
+});
+
+test('Hang Múa không rơi vào giữa trưa khi còn cách khác', () => {
+  const { days: [day] } = planTrip({ home: TAM_COC, sights: pick('trang-an', 'hang-mua', 'hoa-lu'), days: 1, ride });
+  const { at } = day.steps.find(({ sight }) => sight?.id === 'hang-mua');
+  assert.ok(at <= 9 * 60 || at >= 15 * 60, String(at));
+});
+
 test('chuyến dài nhất được phép vẫn xếp nhanh', () => {
   const begin = performance.now();
   const plan = planTrip({ home: TAM_COC, sights: SIGHTS.slice(-MAX_STOPS), days: 3, ride });
@@ -104,7 +136,7 @@ test('mỗi điểm có đủ thông tin giới thiệu và thuộc một nhóm'
   for (const { id, group } of SIGHTS) {
     assert.ok(GROUPS.some(([name]) => name === group), id);
     const guide = GUIDE[id];
-    assert.ok(guide.open && guide.about && guide.stay, id);
+    assert.ok(guide.open && guide.about && guide.stay && TIMES[id], id);
     assert.ok(guide.adult !== 0 || guide.free, id);
   }
 });

@@ -59,6 +59,8 @@ Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên x
 
 - `lib/duong-di.js` tìm đường xe máy trên lưới đường `lib/luoi-duong.json.gz`, chạy ngay trên máy chủ và không gọi dịch vụ ngoài. Số phút là ước tính theo loại đường. Khi có khoá Google, lưới này tắt.
 - `lib/chuyen-di.js` chia điểm vào từng ngày sao cho chạy xe ít nhất, rồi xếp phòng theo tổng thời gian chạy xe.
+- Lịch tính theo giờ: bắt đầu từ giờ khách đến, về kịp giờ khách về, chừa giờ ăn trưa, nhận phòng và trả phòng, tránh giờ đóng cửa và giờ nắng ở Hang Múa. Giờ của từng điểm nằm trong `TIMES` của `lib/diem-choi.js`.
+- Khách đổi được thứ tự điểm. Thứ tự nằm trong đường dẫn (`xep=hang-mua,trang-an.tam-coc`, dấu chấm ngăn các ngày) cùng giờ đến `den` và giờ về `ve`, nên đường dẫn trong tin Zalo mở lại đúng lịch của khách.
 - `lib/diem-choi.js` giữ giá vé, giờ mở cửa và nguồn của chúng.
 - API chỉ nhận mã phòng và mã điểm. Đường tính từ vị trí đã xê dịch, không từ vị trí thật.
 
@@ -115,7 +117,7 @@ Logo là `public/icon.svg`, không có chữ nên đổi tên web không ảnh h
 ## SEO và công cụ AI
 
 - `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`. Nơi miễn phí hoặc chưa rõ giá có nguồn riêng trong `sources`.
-- Thêm một điểm chơi: thêm dòng vào `SIGHTS` trong `lib/geo.js` và mục cùng mã trong `GUIDE` của `lib/diem-choi.js`. Mỗi chuyến xếp nhiều nhất 8 điểm (`MAX_STOPS`).
+- Thêm một điểm chơi: thêm dòng vào `SIGHTS` trong `lib/geo.js` và mục cùng mã trong `GUIDE` và `TIMES` của `lib/diem-choi.js`. Mỗi chuyến xếp nhiều nhất 8 điểm (`MAX_STOPS`).
 - `lib/seo.js` tạo dữ liệu có cấu trúc, `/sitemap.xml`, `/robots.txt` và `/llms.txt`. Các tệp này chỉ có khi đặt `PUBLIC_URL` (trừ `/robots.txt`).
 - Phòng không có toạ độ hay địa chỉ trong dữ liệu có cấu trúc. Phòng mẫu không vào sitemap và có `noindex`.
 - Để Google biết web nhanh hơn: vào [Google Search Console](https://search.google.com/search-console), thêm `https://nb.ap.vn`, chọn cách xác minh "Thẻ HTML", dán thẻ vào `/quan-tri`, mục **Cài đặt**, rồi gửi `sitemap.xml`. [Bing Webmaster](https://www.bing.com/webmasters) làm tương tự.

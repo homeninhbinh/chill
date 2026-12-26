@@ -73,7 +73,7 @@ function compose() {
   if (edited) return;
   const [first, ...rest] = base.split('\n');
   ask.querySelector('[data-tin]').value = [first, loai?.value && `Loại phòng: ${loai.value}.`, facts && `${facts.charAt(0).toUpperCase()}${facts.slice(1)}.`,
-    gio.value && `Mình dự kiến tới Home ${gio.value}.`, ...rest].filter(Boolean).join('\n');
+    gio.value && !base.includes(' tới nơi') && `Mình dự kiến tới lúc ${gio.value}:00.`, ...rest].filter(Boolean).join('\n');
 }
 
 function prepare(saved) {
@@ -95,6 +95,8 @@ document.addEventListener('input', (event) => {
   else {
     const { loai, den, ve, khach, gio } = ask.elements;
     compose();
+    // Giờ đến cũng là một phần của lịch, chuyen-di.js sẽ xếp lại lịch theo giờ này.
+    if (event.target === gio && !edited) document.dispatchEvent(new CustomEvent('gio-den', { detail: { hour: gio.value } }));
     saved = { loai: loai?.value ?? '', den: den.value, ve: ve.value, khach: khach.value, gio: gio.value };
   }
 });
@@ -113,6 +115,7 @@ document.addEventListener('chuyen-doi', ({ detail }) => {
   const ask = askForm();
   edited = false;
   base = detail.message ?? ask?.querySelector('[data-tin]').value ?? '';
+  saved = { ...saved, gio: detail.arrive };
   prepare(saved);
 });
 prepare();

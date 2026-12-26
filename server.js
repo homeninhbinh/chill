@@ -5,7 +5,7 @@ import { stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
-import { DEFAULT_TRIP, MAX_DAYS, MAX_STOPS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
+import { DEFAULT_TRIP, FIRST_HOUR, LAST_HOUR, MAX_DAYS, MAX_STOPS, planTrip, rankRooms, rideWith, tripPaths } from './lib/chuyen-di.js';
 import { createRoads } from './lib/duong-di.js';
 import { PlaceError } from './lib/geo.js';
 import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
@@ -180,18 +180,33 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
 
   // Chuyến đi khách đang xếp. Chỉ nhận mã điểm, số ngày và mã phòng, không nhận toạ độ.
   function readTrip(query, { rooms, sights }) {
+    // `xep`: thứ tự khách tự xếp, dạng "hang-mua,trang-an.tam-coc", dấu chấm ngăn các ngày.
+    const wanted = (query.get('xep') ?? '').split('.').map((day) => day.split(',').filter(Boolean));
     const asked = new Set([...query.getAll('diem'), ...query.getAll('gan')]);
+    if (!asked.size) for (const id of wanted.flat()) asked.add(id);
     let chosen = sights.filter((sight) => asked.has(sight.id));
     const cut = chosen.length > MAX_STOPS;
     chosen = chosen.slice(0, MAX_STOPS);
     if (!chosen.length && !query.has('ngay')) chosen = sights.filter((sight) => DEFAULT_TRIP.includes(sight.id));
     const days = Math.min(MAX_DAYS, Math.max(1, Number.parseInt(query.get('ngay'), 10) || 1));
-    if (!chosen.length) return { chosen, days, plan: null, ranked: rooms.map((room) => ({ room, plan: null })), lines: [] };
-    const ranked = rankRooms({ rooms, sights: chosen, days, ride });
+    const hour = (name) => {
+      const value = Number(query.get(name) || NaN);
+      return Number.isInteger(value) && value >= FIRST_HOUR && value <= LAST_HOUR ? value * 60 : null;
+    };
+    const arrive = hour('den');
+    let leave = hour('ve');
+    // Đi trong một ngày thì giờ về phải sau giờ đến.
+    if (days === 1 && arrive !== null && leave !== null && leave <= arrive) leave = null;
+    const order = wanted.flat();
+    const custom = order.length === chosen.length && chosen.length > 0 && wanted.length <= days && chosen.every(({ id }) => order.includes(id));
+    const orders = custom ? wanted.map((day) => day.map((id) => chosen.find((sight) => sight.id === id))) : null;
+    const when = { arrive, leave, custom };
+    if (!chosen.length) return { ...when, chosen, days, plan: null, ranked: rooms.map((room) => ({ room, plan: null })), lines: [] };
+    const ranked = rankRooms({ rooms, sights: chosen, days, ride, arrive, leave, orders });
     const pick = ranked.find((item) => item.room.id === query.get('phong')) ?? ranked[0];
     const home = pick?.room.place;
-    const plan = pick?.plan ?? planTrip({ sights: chosen, days, ride });
-    return { chosen, cut, days, plan, ranked, room: pick?.room, lines: tripPaths({ home, plan, roads }) };
+    const plan = pick?.plan ?? planTrip({ sights: chosen, days, ride, arrive, leave, orders });
+    return { ...when, chosen, cut, days, plan, ranked, room: pick?.room, lines: tripPaths({ home, plan, roads }) };
   }
 
   // Trang gọi khi khách đổi lựa chọn. Có `trang=phong` thì chỉ xếp cho đúng phòng đó.
@@ -221,7 +236,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       return res.end();
     }
     const trip = readTrip(url.searchParams, { rooms: [room], sights: store.sights() });
-    return sendPlanner(req, res, roomPage({ ...page(), room, trip, asked: url.searchParams.has('diem') }));
+    return sendPlanner(req, res, roomPage({ ...page(), room, trip, asked: ['diem', 'xep'].some((key) => url.searchParams.has(key)) }));
   }
 
   // Trang có bản đồ miễn phí nằm thẳng trong trang, nên cần thêm quyền cho luồng vẽ của bản đồ.
@@ -336,7 +351,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path === '/') {
       const rooms = store.publicRooms();
       const sights = store.sights();
-      return sendPlanner(req, res, homePage({ ...page(), rooms, sights, asked: ['ngay', 'diem'].some((key) => url.searchParams.has(key)), trip: readTrip(url.searchParams, { rooms, sights }) }));
+      return sendPlanner(req, res, homePage({ ...page(), rooms, sights, asked: ['ngay', 'diem', 'xep'].some((key) => url.searchParams.has(key)), trip: readTrip(url.searchParams, { rooms, sights }) }));
     }
     const room = /^\/phong\/([a-f0-9]{10})(?:\/([a-z0-9-]+))?$/.exec(path);
     if (room) return showRoom(req, res, url, room);

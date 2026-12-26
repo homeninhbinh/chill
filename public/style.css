@@ -237,6 +237,16 @@ button, input, textarea { font: inherit; color: inherit; }
 .ngay time { font-weight: 600; font-variant-numeric: tabular-nums; }
 .ngay p, .ghi { color: var(--xam); font-size: .9375rem; }
 .ngay-nghi h3 { font-weight: 400; }
+.ngay .ngay-muon { margin-top: 0; padding: .4rem .7rem; border-radius: 8px; background: #fbe9b0; color: inherit; }
+
+.ngay-choi > div > p { grid-column: 1 / -1; margin-top: -.3rem; }
+.ngay-trong { padding-left: 5.5rem; }
+.doi-cho { display: none; }
+.doi-duoc .doi-cho { display: flex; flex-wrap: wrap; gap: .5rem; }
+.doi-cho button, .tu-doi button { min-height: 2.5rem; padding: .3rem .9rem; border: 0; border-radius: 999px; background: var(--sang); color: var(--nuoc); font-size: .9375rem; font-weight: 600; cursor: pointer; }
+.doi-cho button:disabled { opacity: .4; cursor: default; }
+.tu-doi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 1.5rem; }
+.tu-doi button { background: #fff; }
 .nhac { margin-top: 1rem; padding: .7rem 1rem; border-radius: 10px; background: #fbe9b0; }
 .ghi { margin-top: .8rem; }
 .tin { display: block; margin-top: 1.5rem; font-weight: 600; }
@@ -427,6 +437,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .o-diem b { display: block; font-weight: 600; line-height: 1.25; }
 .o-diem small { color: var(--xam); font-size: .875rem; }
 .chuyen .so-ngay { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.gio-den-ve { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.gio-den-ve legend { margin-bottom: .5rem; }
+.gio-den-ve label { font-size: .9375rem; }
 .chuyen .so-ngay span { align-items: center; justify-content: center; min-height: 2.9rem; font-weight: 600; }
 .tu-xep [data-xep] { display: none; }
 /* Chuyến mẫu */
@@ -482,7 +495,7 @@ button, input, textarea { font: inherit; color: inherit; }
 /* Tin nhắn có đường link dài: không cho nó đẩy rộng cả trang. */
 .hoi-tin { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
 .hoi-ngay { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
-.hoi-loai select, .hoi-ngay select { display: block; width: 100%; margin-top: .25rem; padding: .55rem .6rem; min-height: 2.9rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+.hoi-loai select, .hoi-ngay select, .gio-den-ve select { display: block; width: 100%; margin-top: .25rem; padding: .55rem .6rem; min-height: 2.9rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
 .hoi-loai, .hoi-ngay label { font-size: .9375rem; font-weight: 600; min-width: 0; }
 .hoi-ngay input { display: block; width: 100%; min-width: 0; margin-top: .25rem; padding: .55rem .6rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; font-weight: 400; }
 .tam-tinh { font-weight: 600; }
