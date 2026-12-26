@@ -3,7 +3,7 @@
 
 const VERSION = new URL(import.meta.url).search;
 const [{ pin }, {
-  askFirst, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, relief, reliefButton, setRelief, settled, showArea, small, stackLevels, tidy,
+  askFirst, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, relief, reliefButton, sayFailed, setRelief, settled, showArea, small, stackLevels, tidy,
 }] = await Promise.all([import(`/ghim.js${VERSION}`), import(`/nen-ban-do.js${VERSION}`)]);
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
@@ -53,7 +53,7 @@ function drawTrip({ instant = false } = {}) {
   const chosen = data.sights.filter((sight) => stops.has(sight.id)).map(lngLat);
   const points = [...lines, ...chosen];
   look(map, boundsOf(points.length ? points : central), { instant, padding: { bottom: 36 } });
-  flyButton.hidden = lines.length < 2;
+  flyButton.hidden = lines.length < 2 || Boolean(map.flat);
 
   const source = map.getSource('chuyen');
   const mine = ++turn;
@@ -368,7 +368,7 @@ form.addEventListener('submit', (event) => { event.preventDefault(); update(); }
 async function open() {
   const opened = await openMap({
     box, bounds: boundsOf(central), cooperative: true, sights: data.sights,
-    sources: { chuyen: { type: 'geojson', data: collection([]) } },
+    tiles: data.tiles, sources: { chuyen: { type: 'geojson', data: collection([]) } },
     lines: [
       { id: 'chuyen-vien', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9 } },
       { id: 'chuyen', source: 'chuyen', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'mau'], 'line-width': 5.5 } },
@@ -418,7 +418,7 @@ async function open() {
 const start = () => open().catch((error) => {
   console.error(error);
   flyButton.hidden = true;
-  status.textContent = 'Chưa mở được bản đồ lúc này. Lịch và phòng gợi ý vẫn dùng được.';
+  sayFailed(status, 'Chưa mở được bản đồ lúc này. Lịch và phòng gợi ý vẫn dùng được.', error);
 });
 
 if (askFirst) {

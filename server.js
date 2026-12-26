@@ -97,17 +97,20 @@ const brotli = (data) => brotliCompressSync(data, { params: { [constants.BROTLI_
 function loadStatic() {
   const files = new Map();
   const hash = createHash('sha256');
+  // Ô nền bản đồ có số bản riêng, để sửa giao diện thì khách vẫn dùng lại ô đã tải.
+  const tiles = createHash('sha256');
   for (const name of readdirSync(PUBLIC_DIR, { recursive: true }).sort()) {
     const type = TYPES[extname(name)];
     if (!type) continue;
     const data = readFileSync(join(PUBLIC_DIR, name));
-    hash.update(data);
+    (name.startsWith('ban-do-nen') ? tiles : hash).update(data);
     const packed = {};
-    // Nén khi có người cần lần đầu rồi giữ lại, vì bản đồ có hàng trăm ô.
+    // Nén khi có người cần lần đầu rồi giữ lại, vì bản đồ có hàng trăm ô. warmUp() nén sẵn lúc rảnh.
     const pack = (encoding) => (packed[encoding] ??= encoding === 'br' ? brotli(data) : gzipSync(data));
     files.set(`/${name.replaceAll('\\', '/')}`, { type, data, pack: PACKED.has(extname(name)) ? null : pack });
   }
-  return { files, version: hash.digest('hex').slice(0, 10) };
+  const short = (value) => value.digest('hex').slice(0, 10);
+  return { files, tiles: short(tiles), version: short(hash) };
 }
 
 export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy = false, google = {}, fetchImpl = fetch }) {
@@ -116,7 +119,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   const ride = rideWith(roads);
   const store = openStore(dataDir, roads);
   const auth = createAuth(adminPassword, { secure: publicUrl.startsWith('https://') });
-  const { files, version } = loadStatic();
+  const { files, tiles, version } = loadStatic();
   const loginLimit = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
 
   const mapLimit = createLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
@@ -125,6 +128,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   const maps = {
     // Điều khoản Google không cho đặt bản đồ của họ cạnh bản đồ khác, nên có khoá thì chỉ dùng Google.
     free: !google.browserKey,
+    tiles,
     room: Boolean(google.browserKey && google.mapId),
     routes: Boolean(google.routesKey),
   };
@@ -419,13 +423,22 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     });
   });
   server.on('close', () => store.close());
-  return { server, store, adminEnabled: auth.enabled };
+  // Nén sẵn từng tệp, mỗi lượt một tệp để không chặn khách, thì khách đầu tiên không phải chờ máy chủ nén.
+  function warmUp() {
+    const waiting = [...files.values()].filter(({ pack }) => pack);
+    const next = () => {
+      waiting.pop()?.pack('br');
+      if (waiting.length) setTimeout(next, 5).unref();
+    };
+    next();
+  }
+  return { server, store, warmUp, adminEnabled: auth.enabled };
 }
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const { PORT = '3000', DATA_DIR = './data', ADMIN_PASSWORD, PUBLIC_URL = '', TRUST_PROXY } = process.env;
   const { GOOGLE_MAPS_BROWSER_KEY, GOOGLE_MAP_ID, GOOGLE_ROUTES_SERVER_KEY } = process.env;
-  const { server, store, adminEnabled } = createApp({
+  const { server, store, warmUp, adminEnabled } = createApp({
     dataDir: DATA_DIR,
     adminPassword: ADMIN_PASSWORD,
     publicUrl: PUBLIC_URL.replace(/\/+$/, ''),
@@ -437,6 +450,7 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     console.log(`Web chạy ở cổng ${PORT}`);
     // Tính sẵn đường tới mọi điểm, để khách đầu tiên không phải chờ vài giây.
     store.publicRooms();
+    warmUp();
   });
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => { server.close(() => process.exit(0)); server.closeAllConnections(); });

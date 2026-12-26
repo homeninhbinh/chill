@@ -3,7 +3,7 @@
 
 const VERSION = new URL(import.meta.url).search;
 const [{ pin, ring }, { sendToZalo }, { dragSheet }, {
-  BLUE, boundsOf, collection, feature, lngLat, look, names, openMap, reducedMotion, reliefButton, settled, showArea, small, stackLevels, tidy,
+  BLUE, boundsOf, collection, feature, lngLat, look, names, openMap, reducedMotion, reliefButton, sayFailed, settled, showArea, small, stackLevels, tidy,
 }] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
@@ -40,6 +40,8 @@ const stayPrice = ({ gia, giaDen, nguonGia }) => {
   const range = giaDen ? `từ ${money(gia)} đến ${money(giaDen)}` : money(gia);
   return nguonGia ? `Khoảng ${range} một đêm. Giá tham khảo theo ${nguonGia}, nhắn Zalo để hỏi giá đúng ngày bạn đi.` : `${range[0].toUpperCase()}${range.slice(1)} một đêm`;
 };
+// Tên dài thì cắt bớt trên bản đồ, bấm vào vẫn thấy đủ.
+const shortName = (name) => (name.length > 32 ? `${name.slice(0, 31).replace(/\s+\S*$/, '').replace(/[^\p{L}\p{N}]+(\p{L})?$/u, '')}…` : name);
 const shortPrice = ({ gia, giaDen, nguonGia }) => `${nguonGia ? 'khoảng ' : giaDen ? 'từ ' : ''}${money(gia)}`;
 
 const ROUND = { 'line-cap': 'round', 'line-join': 'round' };
@@ -48,6 +50,7 @@ const lines = [
   { id: 'duong-chinh-vien', source: 'duong_di', type: 'line', filter: ['get', 'chinh'], layout: ROUND, paint: { 'line-color': '#ffffff', 'line-width': 10 } },
   { id: 'duong-chinh', source: 'duong_di', type: 'line', filter: ['get', 'chinh'], layout: ROUND, paint: { 'line-color': BLUE, 'line-width': 6 } },
 ];
+const KEEP = { type: 'symbol', layout: { 'text-field': '●', 'text-font': ['Be Vietnam Pro'], 'text-allow-overlap': true, 'text-padding': 0 }, paint: { 'text-opacity': 0 } };
 const dots = [
   { id: 'cho-o', source: 'cho_o', type: 'circle', paint: {
     'circle-color': '#c9552f', 'circle-stroke-color': '#ffffff',
@@ -56,8 +59,11 @@ const dots = [
   } },
   // Phóng gần thì hiện tên. Chỗ chật thì tên nào không vừa sẽ tự ẩn.
   { ...names('cho-o-ten', 'cho_o', true, {
-    'text-size': 12, 'text-max-width': 9, 'text-variable-anchor': ['top', 'left', 'right', 'bottom'], 'text-radial-offset': 0.8, 'text-justify': 'auto', 'text-padding': 4,
-  }, { 'text-color': '#8f3417', 'text-halo-color': '#ffffff' }), minzoom: 13.2 },
+    'text-size': 12, 'text-max-width': 10, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.9, 'text-justify': 'auto', 'text-padding': 6,
+  }, { 'text-halo-width': 1.8 }), minzoom: 14 },
+  // Hai lớp trong suốt giữ chỗ cho chấm và ghim, để tên không viết đè lên.
+  { id: 'cho-o-giu', ...KEEP, source: 'cho_o', minzoom: 14, layout: { ...KEEP.layout, 'text-size': 18 } },
+  { id: 'diem-giu', ...KEEP, source: 'giu_cho', layout: { ...KEEP.layout, 'text-size': 44 } },
   { id: 'cho-o-chon', source: 'cho_o_chon', type: 'circle', paint: { 'circle-color': '#c9552f', 'circle-radius': 11, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } },
 ];
 
@@ -262,11 +268,11 @@ async function open() {
   const staysReady = loadStays().catch(console.error);
   const opened = await openMap({
     box, bounds: START, cooperative: window !== top, sights: data.sights,
-    sources: { duong_di: empty(), cho_o: empty(), cho_o_chon: empty() }, lines, dots,
+    tiles: data.tiles, sources: { duong_di: empty(), cho_o: empty(), cho_o_chon: empty(), giu_cho: { type: 'geojson', data: collection(data.sights.map((sight) => feature('Point', lngLat(sight)))) } }, lines, dots,
   });
   map = opened.map;
   const { Marker, GeolocateControl } = opened.library;
-  staysReady.then(() => map.getSource('cho_o').setData(collection(stays.map((stay) => feature('Point', lngLat(stay), { ma: stay.ma, loai: stay.loai, ten: stay.gia ? `${stay.ten}\n${shortPrice(stay)}` : stay.ten })))));
+  staysReady.then(() => map.getSource('cho_o').setData(collection(stays.map((stay) => feature('Point', lngLat(stay), { ma: stay.ma, loai: stay.loai, ten: [shortName(stay.ten), stay.gia && shortPrice(stay)].filter(Boolean).join('\n') })))));
 
   // Vị trí của khách chỉ dùng để vẽ chấm xanh trong trình duyệt này.
   const locate = new GeolocateControl({ trackUserLocation: true, fitBoundsOptions: { maxZoom: 14 }, positionOptions: { enableHighAccuracy: true } });
@@ -337,5 +343,5 @@ async function open() {
 
 open().catch((error) => {
   console.error(error);
-  status.textContent = 'Chưa mở được bản đồ lúc này. Bạn vẫn xem được thông tin phòng và chỗ chơi ở bảng bên dưới.';
+  sayFailed(status, 'Chưa mở được bản đồ lúc này. Bạn vẫn xem được thông tin phòng và chỗ chơi ở bảng bên cạnh.', error);
 });

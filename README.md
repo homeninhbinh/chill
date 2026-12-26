@@ -91,6 +91,7 @@ Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, n
 | Phần | Nguồn |
 | --- | --- |
 | Thư viện vẽ | [MapLibre GL JS](https://maplibre.org) 6.23.1, giấy phép BSD |
+| Bản đồ dự phòng | [Leaflet](https://leafletjs.com) 1.9.4, giấy phép BSD, chỉ tải khi máy khách không có WebGL 2 (`public/ban-do-2d.js`) |
 | Ảnh vệ tinh | Copernicus Sentinel-2, chụp ngày 27/4/2024, đã chỉnh màu |
 | Độ cao | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) của Tilezen Joerd |
 | Chỗ ở khác | Overture Maps 2026-12-16.0, giấy phép CDLA Permissive 2.0, Apache 2.0 và CC0 |

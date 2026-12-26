@@ -40,11 +40,14 @@ const INK = {
   'ten-duong': ['#56635f', '#ffffff', '#ffffff', '#33443f'],
   'ten-thon': ['#6b7874', '#ffffff', '#ffffff', '#22332f'],
   'ten-xa': ['#33443f', '#ffffff', '#ffffff', '#22332f'],
+  'cho-o-ten': ['#5e2a18', '#ffffff', '#ffffff', '#33180f'],
 };
 
+const CREDIT = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Microsoft, Google Open Buildings | Ảnh: Copernicus Sentinel 2024 đã chỉnh sửa | Độ cao: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen Joerd</a>';
+
 // `lines` nằm dưới tên đường, `dots` nằm trên.
-function mapStyle({ sights, sources, lines = [], dots = [] }) {
-  const file = (path) => `${location.origin}/ban-do-nen/${path}${VERSION}`;
+function mapStyle({ sights, sources, tiles, lines = [], dots = [] }) {
+  const file = (path) => `${location.origin}/ban-do-nen/${path}?v=${tiles}`;
   // Màn hình nhỏ dùng ô độ cao thưa hơn một bậc: tải ít hơn nhiều, núi vẫn rõ khi bay gần.
   const heights = { type: 'raster-dem', encoding: 'terrarium', tiles: [file('dia-hinh/{z}/{x}/{y}.webp')], tileSize: small ? 512 : 256, minzoom: 8, maxzoom: 12, bounds: AREA };
   const alongLine = { 'symbol-placement': 'line', 'text-pitch-alignment': 'viewport' };
@@ -99,12 +102,14 @@ function mapStyle({ sights, sources, lines = [], dots = [] }) {
 }
 
 // Đổi giữa bản đồ phẳng và vệ tinh 3D. Lớp đang ẩn thì trình duyệt không tải ô của nó.
-export const relief = (map) => Boolean(map.getTerrain());
+export const relief = (map) => (map.flat ? map.satellite : Boolean(map.getTerrain()));
 export function setRelief(map, on, { move = true } = {}) {
+  if (map.flat) return map.showPhoto(on);
   for (const { id, metadata } of map.getStyle().layers) {
     if (metadata?.kieu) map.setLayoutProperty(id, 'visibility', (metadata.kieu === 've-tinh') === on ? 'visible' : 'none');
   }
   for (const [id, colors] of Object.entries(INK)) {
+    if (!map.getLayer(id)) continue;
     map.setPaintProperty(id, 'text-color', colors[on ? 2 : 0]);
     map.setPaintProperty(id, 'text-halo-color', colors[on ? 3 : 1]);
   }
@@ -162,14 +167,45 @@ function easeSlowPhone(map) {
 const network = navigator.connection;
 export const askFirst = Boolean(network?.saveData || /2g/.test(network?.effectiveType ?? ''));
 
-export async function openMap({ box, bounds, cooperative, ...content }) {
+// Mạng chập chờn hoặc máy chủ đang khởi động lại thì thử tải thêm vài lần. Mỗi lần một đường dẫn khác,
+// vì trình duyệt nhớ lần tải hỏng của cùng một đường dẫn.
+async function load(path) {
+  for (const [i, pause] of [2, 5, 10, 0].entries()) {
+    try {
+      return await import(i ? `${path}&lan=${i}` : path);
+    } catch (error) {
+      if (!pause) throw error;
+      await new Promise((resolve) => { setTimeout(resolve, pause * 1000); });
+    }
+  }
+}
+
+// MapLibre cần WebGL 2. Máy tắt tăng tốc đồ hoạ thì không có, khi đó dùng bản đồ vẽ bằng canvas thường.
+function canDraw3D() {
+  try {
+    const context = document.createElement('canvas').getContext('webgl2');
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(context);
+  } catch {
+    return false;
+  }
+}
+
+async function openSimple(options) {
+  const { openFlat } = await load(`/ban-do-2d.js${VERSION}`);
+  return openFlat({ ...options, area: AREA, detail: DETAIL, credit: CREDIT });
+}
+
+export async function openMap(options) {
+  if (!canDraw3D()) return openSimple(options);
+  const { box, bounds, cooperative, ...content } = options;
   if (!document.querySelector('link[href^="/maplibre/"]')) {
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.href = '/maplibre/maplibre-gl.css?v=6.23.1';
     document.head.append(css);
   }
-  const library = await import('/maplibre/maplibre-gl.mjs?v=6.23.1');
+  const library = await load('/maplibre/maplibre-gl.mjs?v=6.23.1');
   library.setWorkerUrl(`${location.origin}/maplibre/maplibre-gl-worker.mjs?v=6.23.1`);
   // Chữ trên bản đồ vẽ bằng phông của web, nên phải tải phông trước.
   await document.fonts.load('400 16px "Be Vietnam Pro"', 'aăĐườngSông').catch(() => {});
@@ -177,26 +213,34 @@ export async function openMap({ box, bounds, cooperative, ...content }) {
   const compact = innerWidth < 960;
   const holder = document.createElement('div');
   box.prepend(holder);
-  const map = new library.Map({
-    container: holder, style: mapStyle(content), bounds, fadeDuration: 120, refreshExpiredTiles: false,
-    minZoom: 9.8, maxPitch: 75, maxBounds: AREA, renderWorldCopies: false,
-    pixelRatio: Math.min(devicePixelRatio, 2),
-    cooperativeGestures: cooperative, attributionControl: false,
-    locale: {
-      'Map.Title': 'Bản đồ Ninh Bình', 'Marker.Title': 'Điểm trên bản đồ',
-      'NavigationControl.ZoomIn': 'Phóng to', 'NavigationControl.ZoomOut': 'Thu nhỏ', 'NavigationControl.ResetBearing': 'Quay về hướng bắc',
-      'AttributionControl.ToggleAttribution': 'Nguồn dữ liệu bản đồ',
-      'CooperativeGesturesHandler.WindowsHelpText': 'Giữ Ctrl và cuộn chuột để phóng to bản đồ',
-      'CooperativeGesturesHandler.MacHelpText': 'Giữ ⌘ và cuộn để phóng to bản đồ',
-      'CooperativeGesturesHandler.MobileHelpText': 'Dùng hai ngón tay để di chuyển bản đồ',
-      'GeolocateControl.FindMyLocation': 'Vị trí của tôi', 'GeolocateControl.LocationNotAvailable': 'Không lấy được vị trí của bạn',
-    },
-  });
+  let map;
+  try {
+    map = new library.Map({
+      container: holder, style: mapStyle(content), bounds, fadeDuration: 120, refreshExpiredTiles: false,
+      minZoom: 9.8, maxPitch: 75, maxBounds: AREA, renderWorldCopies: false,
+      pixelRatio: Math.min(devicePixelRatio, 2),
+      cooperativeGestures: cooperative, attributionControl: false,
+      locale: {
+        'Map.Title': 'Bản đồ Ninh Bình', 'Marker.Title': 'Điểm trên bản đồ',
+        'NavigationControl.ZoomIn': 'Phóng to', 'NavigationControl.ZoomOut': 'Thu nhỏ', 'NavigationControl.ResetBearing': 'Quay về hướng bắc',
+        'AttributionControl.ToggleAttribution': 'Nguồn dữ liệu bản đồ',
+        'CooperativeGesturesHandler.WindowsHelpText': 'Giữ Ctrl và cuộn chuột để phóng to bản đồ',
+        'CooperativeGesturesHandler.MacHelpText': 'Giữ ⌘ và cuộn để phóng to bản đồ',
+        'CooperativeGesturesHandler.MobileHelpText': 'Dùng hai ngón tay để di chuyển bản đồ',
+        'GeolocateControl.FindMyLocation': 'Vị trí của tôi', 'GeolocateControl.LocationNotAvailable': 'Không lấy được vị trí của bạn',
+      },
+    });
+  } catch (error) {
+    // Có WebGL nhưng không khởi động được, thường do trình điều khiển màn hình.
+    console.warn(error);
+    holder.remove();
+    return openSimple(options);
+  }
   // Vuốt rồi thả tay thì bản đồ trôi thêm một đoạn rồi dừng êm.
   map.dragPan.enable({ linearity: 0.25, deceleration: 1700, maxSpeed: 2200 });
   map.addControl(new library.AttributionControl({
     compact,
-    customAttribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Microsoft, Google Open Buildings | Ảnh: Copernicus Sentinel 2024 đã chỉnh sửa | Độ cao: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen Joerd</a>',
+    customAttribution: CREDIT,
   }));
   // Điện thoại phóng to bằng hai ngón hoặc chạm đúp, không cần nút.
   if (!small) map.addControl(new library.NavigationControl({ visualizePitch: true }), 'bottom-right');
@@ -211,6 +255,20 @@ export async function openMap({ box, bounds, cooperative, ...content }) {
     credit.removeAttribute('open');
   }, 6000);
   return { map, library };
+}
+
+// Không mở được bản đồ, thường do mạng: báo cho khách và cho bấm thử lại.
+export function sayFailed(status, text, error) {
+  const why = document.createElement('small');
+  why.textContent = `Lỗi: ${String(error?.message ?? error).slice(0, 140)}`;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'nut';
+  button.textContent = 'Tải lại trang';
+  button.addEventListener('click', () => location.reload());
+  const line = document.createElement('span');
+  line.textContent = text;
+  status.replaceChildren(line, button, why);
 }
 
 export const settled = (map) => new Promise((resolve) => {
@@ -235,7 +293,7 @@ export function look(map, bounds, { instant = false, maxZoom = 14, padding = {} 
 export function reliefButton(map, button) {
   const write = () => {
     const on = relief(map);
-    button.querySelector('span').textContent = on ? 'Bản đồ' : 'Vệ tinh 3D';
+    button.querySelector('span').textContent = on ? 'Bản đồ' : map.flat ? 'Vệ tinh' : 'Vệ tinh 3D';
     button.classList.toggle('bd-lop-phang', on);
   };
   button.hidden = false;
