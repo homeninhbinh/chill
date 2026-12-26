@@ -66,11 +66,15 @@ Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên x
 
 ### Mã Home
 
-Khách thấy mọi chỗ ở bằng mã như **Home 001**, kể cả trong đường dẫn, tiêu đề trang, sitemap và dữ liệu cho Google. Tên thật, địa chỉ, toạ độ và ghi chú chỉ có trong `/quan-tri`. Khách nhắn mã qua Zalo thì vào mục **Phòng**, gõ mã vào ô **Tra mã Home**.
+Khách thấy tên của mọi chỗ ở kèm một mã như **Home 001**, vì có nhiều chỗ trùng tên. Địa chỉ, điện thoại, toạ độ thật và ghi chú chỉ có trong `/quan-tri`. Khách nhắn tên hoặc mã qua Zalo thì vào mục **Phòng**, gõ vào ô **Tra chỗ ở và nhập giá**. Trang `/cho-o` liệt kê mọi chỗ theo khu và có ô tìm tên.
 
 Cũng ở đó có nút **Tải bảng Home về Excel**: mọi mã kèm tên, vị trí thật và link Google Maps. Điện thoại và địa chỉ không nằm trong kho mã, nên chủ web mở tệp `danh-sach-cho-o.json` trong trang quản trị một lần, máy chủ giữ lại trong bảng `contacts`.
 
 Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và không cấp lại cho chỗ khác. Mã của các chỗ trong `lib/cho-o.json` được xếp ngẫu nhiên và khác với `ma` trong tệp, vì tệp này công khai trên GitHub. Chỗ nào được đăng thành phòng thì giữ nguyên mã. Mất cơ sở dữ liệu là mất mã, nên hãy sao lưu.
+
+### Khoảng giá của các chỗ chưa đăng thành phòng
+
+Bảng `stay_prices` giữ giá của các chỗ trong `lib/cho-o.json`. Nhập từng chỗ ở ô tra, hoặc bấm **Mở tệp giá** và chọn tệp JSON dạng `[{ name, lat, lng, price, priceMax, source }]`, khớp theo tên và toạ độ. Dòng có `source` là giá tham khảo: web làm tròn, ghi chữ "khoảng" và ghi nguồn. Giá tự nhập không bị tệp ghi đè. Không đưa tệp giá lên kho mã.
 
 ### Ảnh thật của Home
 
@@ -93,7 +97,7 @@ Tệp của bản đồ nằm trong `public/maplibre` và `public/ban-do-nen`, n
 | Đường, sông, ruộng, tên xã, lưới đường xe máy | [Overture Maps](https://overturemaps.org) 2026-12-16.0, gồm dữ liệu © OpenStreetMap, giấy phép ODbL |
 | Hình nhà cửa | Overture Maps, gộp từ OpenStreetMap, Microsoft ML Buildings và Google Open Buildings, giấy phép ODbL |
 
-Các chỗ ở khác nằm trong `lib/cho-o.json`. Khách chỉ nhận mã, loại, khu và vị trí gần đúng qua `/api/cho-o`; tên và toạ độ thật không rời máy chủ. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp, giữ nguyên `ma` của các dòng khác. Các chỗ này không có trên bản đồ Google.
+Các chỗ ở khác nằm trong `lib/cho-o.json`. Khách nhận tên, mã, loại, khu, giá và vị trí gần đúng qua `/api/cho-o`; toạ độ thật không rời máy chủ. Chỗ nào muốn gỡ thì xoá dòng của họ trong tệp, giữ nguyên `ma` của các dòng khác. Các chỗ này không có trên bản đồ Google.
 
 Trên điện thoại, bản đồ tải ô độ cao thưa hơn, vẽ tối đa ở độ nét 2x và tự giảm độ nét khi máy vẽ chậm. Khách bật tiết kiệm dữ liệu thì phải bấm nút mới tải bản đồ.
 
@@ -171,7 +175,7 @@ Không chạy `docker compose down -v`, vì `-v` xoá volume chứa toàn bộ d
 
 ## Giấu vị trí
 
-Mọi chỗ ở trên web chỉ hiện khu vực gần đúng và không có chỉ đường tới nơi. Khách nhắn Zalo, chốt xong thì bạn tự gửi vị trí.
+Mọi chỗ ở trên web chỉ hiện khu vực gần đúng và không có chỉ đường tới nơi. Tên thì công khai, nên khách vẫn có thể tự tìm tên đó trên Google Maps. Khách nhắn Zalo, chốt xong thì bạn tự gửi vị trí.
 
 - `publicPlace` trong `lib/geo.js` đặt chấm lệch 50 đến 100 m so với chỗ thật, luôn ở trên đất. Độ lệch là số ngẫu nhiên lưu trong cơ sở dữ liệu, mỗi Home một số và không đổi. Ở nơi thưa nhà, khách vẫn có thể đoán ra chỗ thật.
 - `lib/cho-dat.bin.gz` đánh dấu nước, đất và nhà cửa, tạo bằng `scripts/ban-do-nen/ve-cho-dat.py`.
@@ -199,7 +203,7 @@ Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và to�
 | `public/` | Giao diện khách và trang quản trị |
 | `public/nen-ban-do.js` | Phần chung của bản đồ miễn phí: màu sắc, kiểu phẳng và vệ tinh 3D |
 | `public/dia-hinh.js`, `public/bang-keo.js` | Trang bản đồ kín màn hình và bảng kéo |
-| `lib/cho-o.js` | Giấu tên và vị trí của các chỗ ở khác |
+| `lib/cho-o.js` | Các chỗ ở khác, giấu vị trí thật |
 | `public/ban-do.js` | Bản đồ Google |
 | `public/ghim.js` | Ghim và vòng tròn dùng chung cho hai bản đồ |
 | `google/` | Kiểu bản đồ để tải lên Google Cloud |

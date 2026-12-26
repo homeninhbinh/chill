@@ -14,7 +14,7 @@ const HIDDEN = {
   name: 'Nhà Của Bà Tư', price: 500000, guests: 2, place: '20.24613, 105.92427',
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
-const SECRETS = /Bà Tư|Ông Sáu|20\.24613|105\.92427|Bí Mật|Riêng Tư|KHOA-MAY-CHU/;
+const SECRETS = /20\.24613|105\.92427|Bí Mật|Riêng Tư|KHOA-MAY-CHU/;
 const ROUTE = {
   distanceMeters: 2345, duration: '601s', warnings: [],
   polyline: { geoJsonLinestring: { coordinates: [[105.925, 20.245], [105.93, 20.25]] } },
@@ -166,7 +166,7 @@ test('thiếu khoá thì dùng bản đồ miễn phí, không gọi Google', as
   assert.equal(calls.length, 0);
 });
 
-test('chỗ ở khác chỉ ra ngoài với mã, loại, khu và vị trí gần đúng', async () => {
+test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá và vị trí gần đúng', async () => {
   stop(app);
   app = await start({});
   base = `http://127.0.0.1:${app.server.address().port}`;
@@ -178,8 +178,8 @@ test('chỗ ở khác chỉ ra ngoài với mã, loại, khu và vị trí gần
   for (const stay of shown) {
     const real = STAYS.find((item) => item.ma === app.store.db.prepare('SELECT stay FROM codes WHERE code = ?').get(stay.ma).stay);
     codes.set(real.ma, stay.ma);
-    assert.deepEqual(Object.keys(stay), ['ma', 'loai', 'khu', 'lat', 'lng', 'radius']);
-    if (real.ten !== real.loai) assert.ok(!text.includes(real.ten), real.ten);
+    assert.deepEqual(Object.keys(stay), ['ma', 'ten', 'loai', 'khu', 'lat', 'lng', 'radius', 'gia', 'giaDen', 'nguonGia']);
+    assert.equal(stay.ten, real.ten);
     assert.ok(distanceKm(stay, real) * 1000 < stay.radius + 1, 'vòng tròn chứa chỗ thật');
     assert.ok(distanceKm(stay, real) * 1000 > 49, 'chấm không nằm ở chỗ thật');
     assert.notEqual(groundAt(stay), 0, `Home ${stay.ma} nằm dưới nước`);
@@ -189,7 +189,7 @@ test('chỗ ở khác chỉ ra ngoài với mã, loại, khu và vị trí gần
   // Đăng một chỗ thành phòng thì giữ mã, và chấm của nó nhường cho phòng.
   const [real] = STAYS;
   const id = app.store.createRoom({ name: real.ten, place: `${real.lat}, ${real.lng}`, published: true });
-  assert.equal(app.store.publicRoom(id).name, homeName(codes.get(real.ma)));
+  assert.equal(app.store.publicRoom(id).home, homeName(codes.get(real.ma)));
   assert.equal(app.store.publicStays().length, STAYS.length - 1);
   assert.ok(!app.store.publicStays().some((stay) => stay.ma === codes.get(real.ma)));
   app.store.deleteRoom(id);

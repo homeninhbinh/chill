@@ -13,8 +13,8 @@ import { ImageError } from './lib/images.js';
 import { homeTableFile } from './lib/bang-home.js';
 import { InputError, openStore } from './lib/store.js';
 import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
-import { guidePage, guidePages, sightPage, tripPage } from './lib/trang.js';
-import { adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
+import { guidePage, guidePages, sightPage, staysPage, tripPage } from './lib/trang.js';
+import { STAYS_PATH, adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
 const MAX_IMAGE = 15 * 1024 * 1024;
@@ -325,6 +325,8 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     switch (`${method} ${kind}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {
       case 'GET du-lieu': break;
       case 'GET cho-o/:id': extra.stay = store.adminStay(id); found(extra.stay); break;
+      case 'PUT cho-o/:id/gia': found(store.saveStayPrice(id, await readJson(req))); break;
+      case 'PUT gia': extra.saved = store.saveStayPrices(await readJson(req, MAX_LIST)); break;
       case 'PUT lien-he': extra.saved = store.saveContacts(await readJson(req, MAX_LIST)); break;
       case 'PUT cai-dat': store.saveSettings(await readJson(req)); break;
       case 'POST phong': extra.id = store.createRoom(await readJson(req)); break;
@@ -365,7 +367,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       // Nút "Vị trí của tôi". Vị trí của khách chỉ dùng trong trình duyệt, không gửi về máy chủ.
       if (maps.free) allowLocation(res);
       return sendMap(req, res, (view) => overviewMapPage({
-        ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'),
+        ...view, rooms: store.publicRooms(), sights: store.sights(), selected: url.searchParams.get('phong'), stay: Number(url.searchParams.get('cho')) || null,
       }));
     }
     const roomMap = /^\/ban-do\/([a-f0-9]{10})$/.exec(path);
@@ -381,6 +383,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       return sendHtml(req, res, 200, adminPage({ version }));
     }
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
+    if (path === STAYS_PATH) return sendHtml(req, res, 200, staysPage({ ...page(), sights: store.sights(), rooms: store.publicRooms(), stays: store.publicStays() }));
     if (path === '/cam-nang') return sendHtml(req, res, 200, guidePage({ ...page(), sights: store.sights() }));
     if (path === '/lich-trinh') return sendHtml(req, res, 200, tripPage({ ...page(), sights: store.sights() }));
     if (path.startsWith('/di-choi/')) {

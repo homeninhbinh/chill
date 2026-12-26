@@ -11,7 +11,7 @@ const HIDDEN = {
   address: 'Số 7 ngõ Bí Mật', note: 'Chủ nhà tên Riêng Tư', published: true,
 };
 const SHOWN = { ...HIDDEN, name: 'Nhà Trọ Ông Sáu', place: '20.22621, 105.93313', note: 'Ghi chú kín' };
-const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư', 'Bà Tư', 'Ông Sáu', 'ba-tu'];
+const SECRETS = ['20.24613', '105.92427', 'Bí Mật', 'Riêng Tư'];
 const photo = readFileSync(new URL('../scripts/mau/room-deluxe-nho.webp', import.meta.url));
 
 let dir;
@@ -79,13 +79,18 @@ test('mọi phòng đều chỉ hiện khu vực, kể cả khi dữ liệu gử
   app.store.deleteRoom(id);
 });
 
-test('mọi phòng có mã Home riêng, mã không đổi và không cấp lại', async () => {
+test('phòng hiện tên thật kèm mã Home riêng, mã không đổi và không cấp lại', async () => {
   const [hidden, shown] = [ids.hidden, ids.shown].map((id) => app.store.publicRoom(id));
-  assert.match(hidden.name, /^Home \d{3,}$/);
-  assert.notEqual(hidden.name, shown.name);
-  assert.equal(hidden.url, `/phong/${ids.hidden}/${hidden.name.toLowerCase().replace(' ', '-')}`);
+  assert.equal(hidden.name, 'Nhà Của Bà Tư');
+  assert.match(hidden.home, /^Home \d{3,}$/);
+  assert.notEqual(hidden.home, shown.home);
+  assert.equal(hidden.url, `/phong/${ids.hidden}/nha-cua-ba-tu`);
+  const page = await (await get(hidden.url)).text();
+  assert.match(page, /<h1>Nhà Của Bà Tư<\/h1>/);
+  assert.ok(page.includes(`Mình muốn hỏi Nhà Của Bà Tư (${hidden.home})`));
+  assert.equal((await get(`/phong/${ids.hidden}/home-001`)).headers.get('location'), hidden.url, 'đường dẫn cũ vẫn mở được');
   app.store.updateRoom(ids.hidden, { ...HIDDEN, name: 'Tên Mới Hẳn' });
-  assert.equal(app.store.publicRoom(ids.hidden).name, hidden.name);
+  assert.equal(app.store.publicRoom(ids.hidden).home, hidden.home);
   app.store.updateRoom(ids.hidden, HIDDEN);
 
   const first = app.store.createRoom(HIDDEN);
@@ -110,13 +115,6 @@ test('Home nhiều loại phòng hiện khoảng giá và tên loại, tin soạ
   app.store.deleteRoom(id);
 
   assert.equal((await admin('POST', 'phong', { ...HIDDEN, price: 500000, price_max: 400000 })).status, 400);
-  assert.equal((await admin('POST', 'phong', { ...HIDDEN, types: 'Phòng của Bà Tư, nhà của bà tư' })).status, 400);
-});
-
-test('không cho lưu khi phần khách đọc được có tên thật', async () => {
-  const response = await admin('POST', 'phong', { ...HIDDEN, description: 'Đến nhà của bà Tư chơi nhé.' });
-  assert.equal(response.status, 400);
-  assert.match((await response.json()).error, /Tên thật/);
 });
 
 test('không cho đăng phòng khi mô tả có địa chỉ', async () => {
@@ -232,7 +230,7 @@ test('khung hỏi phòng có ô giờ đến không bắt buộc', async () => {
 test('lịch theo giờ đến, giờ về và thứ tự khách tự xếp', async () => {
   const query = 'xep=tam-coc,hang-mua.trang-an&ngay=2&den=14&ve=16';
   const page = await (await get(`${roomUrl(ids.shown)}?${query}`)).text();
-  assert.match(page, /Tới Home \d+, nhận phòng/);
+  assert.match(page, /Tới Nhà Trọ Ông Sáu, nhận phòng/);
   assert.match(page, /lên đường lúc 16:00/);
   assert.match(page, /Để web xếp lại/);
   assert.match(page, /Ngày 1: 14:00 tới nơi, \d+:\d\d Tam Cốc, \d+:\d\d Hang Múa\./);

@@ -154,3 +154,32 @@ for (const frame of document.querySelectorAll('[data-khung]')) {
     map.focus();
   });
 }
+
+// Trang danh sách chỗ ở: gõ tên thì chỉ còn các chỗ khớp, khu nào có thì tự mở ra.
+const stayList = document.querySelector('[data-cho-ds]');
+if (stayList) {
+  const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+  const input = stayList.querySelector('[data-cho-tim]');
+  const areas = [...stayList.querySelectorAll('details')].map((box) => ({
+    box, rows: [...box.querySelectorAll('li')].map((row) => ({ row, text: plain(row.textContent) })),
+  }));
+  const filter = () => {
+    const words = plain(input.value).split(/\s+/).filter(Boolean);
+    let count = 0;
+    for (const { box, rows } of areas) {
+      let found = 0;
+      for (const { row, text } of rows) {
+        row.hidden = !words.every((word) => text.includes(word));
+        if (!row.hidden) found += 1;
+      }
+      box.hidden = !found;
+      box.querySelector('summary span').textContent = `${found} chỗ`;
+      box.open = words.length > 0;
+      count += found;
+    }
+    stayList.querySelector('[data-cho-dem]').textContent = !words.length ? '' : count ? `Có ${count} chỗ.` : 'Không thấy chỗ nào tên như vậy. Thử gõ ngắn hơn.';
+  };
+  input.closest('label').hidden = false;
+  input.addEventListener('input', filter);
+  if (input.value) filter();
+}
