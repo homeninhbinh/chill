@@ -25,5 +25,5 @@ test('trang chủ có chuyến mẫu và thanh 3 bước, API trả số liệu 
     assert.match(await (await fetch(`${base}/${search}`)).text(), /data-mau aria-current="true"/);
   }
   const empty = await (await fetch(`${base}/api/chuyen-di?ngay=1`)).json();
-  assert.equal(empty.steps[0], 'chưa có chỗ nào');
+  assert.equal(empty.steps[0], 'chưa chọn');
 });

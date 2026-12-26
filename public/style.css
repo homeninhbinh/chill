@@ -573,7 +573,7 @@ button, input, textarea { font: inherit; color: inherit; }
   .thanh .nut, .thanh .zalo { flex: 1; padding-inline: .9rem; white-space: nowrap; }
   .thanh.buoc { padding: .45rem .6rem calc(.45rem + env(safe-area-inset-bottom)); }
   .buoc-tren { display: none; }
-  .thanh.buoc ol { grid-template-columns: .92fr 1.2fr 1.02fr; gap: .2rem; }
+  .thanh.buoc ol { grid-template-columns: minmax(0, .95fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: .2rem; }
   .thanh.buoc a { padding-left: 1.95rem; padding-right: .15rem; }
   .thanh.buoc a::before { left: .3rem; }
   .chuyen-mau ul { flex-wrap: nowrap; margin: 0 calc(-1 * var(--le)); padding: 0 var(--le); overflow-x: auto; scrollbar-width: none; }
@@ -607,6 +607,11 @@ button, input, textarea { font: inherit; color: inherit; }
   .ngay li::before { left: calc(3.95rem - 1.5px); }
   .ngay li::after { left: calc(3.95rem - .5rem); }
   .chang-anh img { height: 7rem; }
+}
+/* Máy rất hẹp: bỏ số thứ tự để đủ chỗ cho chữ */
+@media (max-width: 22.5rem) {
+  .thanh.buoc a { padding-inline: .5rem .2rem; }
+  .thanh.buoc a::before { display: none; }
 }
 
 /* Điện thoại xoay ngang: bản đồ không chiếm hết màn hình khi cuộn */
