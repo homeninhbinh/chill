@@ -124,12 +124,13 @@ async function loadRoads(key) {
   return roads.get(key);
 }
 
+const kmText = ({ km }) => `${km.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`;
 function drawRoads(legs, chosen) {
   map?.getSource('duong_di').setData(collection(legs
     .map((leg) => feature('LineString', leg.line, { chinh: leg.id === chosen }))));
   for (const [id, item] of sightPins) {
     const leg = legs.find((one) => one.id === id);
-    item.setDistance(leg ? `${leg.minutes} phút` : null);
+    item.setDistance(leg ? `${kmText(leg)} · ${leg.minutes} phút` : null);
     item.node.classList.toggle('ghim-chon', id === chosen);
     item.rank = id === chosen ? 15 : leg ? 10 - leg.minutes / 100 : 1;
     item.marker.getElement().style.zIndex = Math.round(item.rank);
@@ -153,15 +154,16 @@ async function showRides(node, key, place) {
     for (const button of list.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.toi === id));
     if (!map) return;
     if (sheet.stop() === 'cao') sheet.go('giua');
-    look(map, boundsOf([...ring(place).map(lngLat), ...legs.find((leg) => leg.id === id).line]), { padding: covered(), maxZoom: 15 });
+    // Chừa thêm phía dưới cho nhãn số km của ghim, để bảng thông tin không che mất.
+    const { top = 0, bottom = 0 } = covered();
+    look(map, boundsOf([...ring(place).map(lngLat), ...legs.find((leg) => leg.id === id).line]), { padding: { top, bottom: bottom + 36 }, maxZoom: 15 });
   };
   list.append(...legs.map((leg) => {
     const button = Object.assign(document.createElement('button'), { type: 'button' });
     button.dataset.toi = leg.id;
     const name = Object.assign(document.createElement('span'), { textContent: data.sights.find(({ id }) => id === leg.id).name });
-    const far = Object.assign(document.createElement('b'), { textContent: `${leg.minutes} phút` });
-    const km = Object.assign(document.createElement('small'), { textContent: ` · ${leg.km.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km` });
-    far.append(km);
+    const far = Object.assign(document.createElement('b'), { textContent: kmText(leg) });
+    far.append(Object.assign(document.createElement('small'), { textContent: ` · ${leg.minutes} phút` }));
     button.append(name, far);
     button.addEventListener('click', () => choose(leg.id));
     const row = document.createElement('li');

@@ -555,6 +555,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .ghim-chu { position: absolute; top: calc(100% + 2px); left: 50%; width: max-content; max-width: 7.5rem; transform: translateX(-50%); text-shadow: 0 0 2px #fff, 0 0 2px #fff, 1px 1px 1px #fff, -1px -1px 1px #fff, 1px -1px 1px #fff, -1px 1px 1px #fff; }
 .ghim-chu b { display: block; width: fit-content; margin-inline: auto; padding: 0 .4rem; border-radius: 99px; background: #0b63e5; color: #fff; text-shadow: none; }
 .ghim-chu b[hidden] { display: none; }
+.ghim-chu b { white-space: nowrap; }
 .ghim-phai .ghim-chu, .ghim-trai .ghim-chu { top: 50%; left: calc(100% + 4px); transform: translateY(-50%); text-align: left; }
 .ghim-phai .ghim-chu b { margin-left: 0; }
 .ghim-trai .ghim-chu { left: auto; right: calc(100% + 4px); text-align: right; }
