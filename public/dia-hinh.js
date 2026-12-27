@@ -3,7 +3,7 @@
 
 const VERSION = new URL(import.meta.url).search;
 const [{ pin, ring }, { countInterest, sendToZalo }, { dragSheet }, { leftGallery, openGallery }, {
-  BLUE, boundsOf, collection, feature, lngLat, look, names, openMap, reducedMotion, reliefButton, sayFailed, settled, showArea, small, stackLevels, tidy,
+  BLUE, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, reliefButton, sayFailed, settled, showArea, small, stackLevels, tidy,
 }] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/bo-anh.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
@@ -29,11 +29,11 @@ const NEAR_KM = 3;
 const PAGE = 20;
 let shown = PAGE;
 let listed = '';
-const clusters = new Map();
+const stayPins = new Map();
 const sightPins = new Map();
 const roomPins = new Map();
 const START = boundsOf([...data.sights.filter(({ far }) => !far), ...data.rooms.map((room) => room.place)].map(lngLat));
-const arrange = () => tidy(document.querySelector('.bd-khung'), [...roomPins.values(), ...sightPins.values()]);
+const arrange = () => tidy(document.querySelector('.bd-khung'), [...roomPins.values(), ...stayPins.values(), ...sightPins.values()]);
 const empty = () => ({ type: 'geojson', data: collection([]) });
 // Phần bản đồ đang bị ô tìm kiếm và bảng thông tin che.
 const covered = () => (small ? { top: header.offsetHeight, bottom: Math.min(sheet.visible(), innerHeight * 0.46) } : {});
@@ -82,21 +82,14 @@ const lines = [
   { id: 'duong-chinh-vien', source: 'duong_di', type: 'line', filter: ['get', 'chinh'], layout: ROUND, paint: { 'line-color': '#ffffff', 'line-width': 10 } },
   { id: 'duong-chinh', source: 'duong_di', type: 'line', filter: ['get', 'chinh'], layout: ROUND, paint: { 'line-color': BLUE, 'line-width': 6 } },
 ];
-const KEEP = { type: 'symbol', layout: { 'text-field': '●', 'text-font': ['Be Vietnam Pro'], 'text-allow-overlap': true, 'text-padding': 0 }, paint: { 'text-opacity': 0 } };
 const dots = [
   { id: 'cho-o', source: 'cho_o', type: 'circle', paint: {
     'circle-color': '#b4512f', 'circle-stroke-color': '#ffffff',
-    'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 4.5, 12, 6.5, 15, 9],
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 12, 5, 15, 7],
     'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 1.5, 13, 2],
   } },
-  // Phóng gần thì hiện tên. Chỗ chật thì tên nào không vừa sẽ tự ẩn.
-  { ...names('cho-o-ten', 'cho_o', true, {
-    'text-size': 12, 'text-max-width': 10, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.9, 'text-justify': 'auto', 'text-padding': 6,
-  }, { 'text-halo-width': 1.8 }), minzoom: 14 },
-  // Hai lớp trong suốt giữ chỗ cho chấm và ghim, để tên không viết đè lên.
-  { id: 'cho-o-giu', ...KEEP, source: 'cho_o', minzoom: 14, layout: { ...KEEP.layout, 'text-size': 18 } },
-  { id: 'diem-giu', ...KEEP, source: 'giu_cho', layout: { ...KEEP.layout, 'text-size': 44 } },
-  { id: 'cho-o-chon', source: 'cho_o_chon', type: 'circle', paint: { 'circle-color': '#b4512f', 'circle-radius': 11, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } },
+  // Lớp trong suốt giữ chỗ cho ghim, để tên đường và tên làng không viết đè lên.
+  { id: 'diem-giu', type: 'symbol', source: 'giu_cho', layout: { 'text-field': '●', 'text-font': ['Be Vietnam Pro'], 'text-allow-overlap': true, 'text-padding': 0, 'text-size': 44 }, paint: { 'text-opacity': 0 } },
 ];
 
 // Đường xe máy từ chỗ ở tới từng điểm du lịch. `key` là phong=… hoặc cho=….
@@ -245,9 +238,11 @@ function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
   if (kind === 'diem') bring(lngLat(placeOf(next)), zoom);
 }
 
+// Chạm nhanh hai lần thì chỉ lùi một lần, để khách không bị đưa ra khỏi web.
+let closing = false;
 function close() {
-  if (selected.kind === 'tat-ca') return;
-  if (history.state?.the) history.back();
+  if (closing || selected.kind === 'tat-ca') return;
+  if (history.state?.the) { closing = true; history.back(); }
   else select({ kind: 'tat-ca' }, { focus: false });
 }
 
@@ -258,11 +253,9 @@ function drawSelection() {
   drawStays();
   drawRoads([], kind === 'diem' ? item.id : null);
   showArea(map, home ? placeOf(selected) : null);
-  map.getSource('cho_o_chon').setData(collection(kind === 'cho' ? [feature('Point', lngLat(item))] : []));
   // Đang xem một chỗ ở thì các chỗ khác mờ đi, để thấy rõ đường tới điểm chơi.
   map.setPaintProperty('cho-o', 'circle-opacity', home ? 0.25 : 1);
   map.setPaintProperty('cho-o', 'circle-stroke-opacity', home ? 0.25 : 1);
-  map.setPaintProperty('cho-o-ten', 'text-opacity', home ? 0 : 1);
   for (const [id, pinned] of roomPins) {
     const chosen = kind === 'phong' && item.id === id;
     pinned.marker.getElement().hidden = !chosen && !roomFits(data.rooms.find((room) => room.id === id));
@@ -288,7 +281,7 @@ const fitting = () => [
   ...stays.filter(stayFits).map((item) => ({ kind: 'cho', item, place: item })),
 ];
 
-// Các chỗ nằm trong phần bản đồ khách đang nhìn thấy, chỗ có giá đứng trước.
+// Các chỗ nằm trong phần bản đồ khách đang nhìn thấy, chỗ có giá đứng trước, rồi tới chỗ được quan tâm.
 function inView() {
   const all = fitting();
   const center = filter.gan && bySight.get(filter.gan);
@@ -300,7 +293,7 @@ function inView() {
     const { clientWidth, clientHeight } = map.getContainer();
     return x > 0 && x < clientWidth && y > top && y < clientHeight - bottom;
   });
-  return seen.sort((a, b) => order(a) - order(b));
+  return seen.sort((a, b) => order(a) - order(b) || rankOf(a.item) - rankOf(b.item));
 }
 
 function row({ kind, item, place }) {
@@ -339,76 +332,60 @@ function fillList({ more = false } = {}) {
   document.querySelector('[data-them]').hidden = found.length <= shown;
 }
 
-// Nhìn xa thì các chỗ ở gần nhau gộp thành một cụm có ghi số, phóng gần mới tách ra từng chấm.
-const CLUSTER_UNTIL = 13.5;
-const CLUSTER_SIZE = 58;
-function group(list, zoom) {
-  if (zoom >= CLUSTER_UNTIL) return { single: list, groups: [] };
+// Giống Google Maps: nhìn xa thì chỉ chỗ được khách quan tâm nhất có ghim ảnh và tên, chỗ khác là chấm nhỏ hoặc chưa hiện.
+// Phóng gần thì rộng chỗ hơn, nên các chỗ còn lại tự hiện dần. `hang` càng nhỏ càng được quan tâm.
+const ALL_FROM = 15.5;
+const TOP = 18;
+const rankOf = ({ hang }) => hang ?? Infinity;
+const crowded = (spot, others, x, y) => others.some((other) => Math.abs(other.x - spot.x) < x && Math.abs(other.y - spot.y) < y);
+function pickStays(list, zoom) {
   const scale = (512 * 2 ** zoom) / 360;
-  const groups = [];
-  for (const stay of list) {
-    const x = stay.lng * scale;
-    const y = (stay.lat * scale) / Math.cos(stay.lat * Math.PI / 180);
-    const near = groups.find((one) => Math.hypot(one.x - x, one.y - y) < CLUSTER_SIZE);
-    if (near) near.items.push(stay);
-    else groups.push({ x, y, items: [stay] });
+  const spotOf = ({ lat, lng }) => ({ x: lng * scale, y: (lat * scale) / Math.cos(lat * Math.PI / 180) });
+  const fixed = [...data.sights, ...data.rooms.filter(roomFits).map(({ place }) => place)].map(spotOf);
+  const close = zoom >= ALL_FROM;
+  const pinned = [];
+  const small = [];
+  const rest = [];
+  for (const stay of [...list].sort((a, b) => rankOf(a) - rankOf(b))) {
+    const spot = spotOf(stay);
+    // Chỗ nổi bật nhất được nằm sát ghim điểm chơi hơn.
+    const gap = rankOf(stay) <= TOP ? 24 : 32;
+    if (crowded(spot, fixed, gap, gap) || crowded(spot, pinned, close ? 40 : 104, close ? 36 : 46)) rest.push({ stay, ...spot });
+    else pinned.push({ stay, ...spot });
   }
-  const single = groups.filter(({ items }) => items.length < 3).flatMap(({ items }) => items);
-  // Hai cụm nằm chạm nhau thì nhập làm một, để số không chồng lên số.
-  const merged = [];
-  for (let { items } of groups.filter((one) => one.items.length > 2)) {
-    for (let i = 0; i < merged.length; i += 1) {
-      const [lng, lat] = clusterSpot(items, zoom);
-      const [otherLng, otherLat] = merged[i].spot;
-      if (Math.hypot(lng - otherLng, (lat - otherLat) / Math.cos(lat * Math.PI / 180)) * scale >= 46) continue;
-      items = [...merged.splice(i, 1)[0].items, ...items];
-      i = -1;
-    }
-    merged.push({ items, spot: clusterSpot(items, zoom) });
+  for (const one of rest) {
+    if (close || !(crowded(one, fixed, 23, 23) || crowded(one, pinned, 26, 26) || crowded(one, small, 15, 15))) small.push(one);
   }
-  return { single, groups: merged };
-}
-
-// Tâm của cụm, đẩy lệch ra một chút khi nằm đúng vào ghim chỗ chơi hay ghim phòng để số không bị che.
-function clusterSpot(items, zoom) {
-  const scale = (512 * 2 ** zoom) / 360;
-  const middle = (axis) => items.reduce((sum, item) => sum + item[axis], 0) / items.length;
-  let lng = middle('lng');
-  let lat = middle('lat');
-  const wide = Math.cos(lat * Math.PI / 180);
-  for (const { place, room } of [...data.sights.map((sight) => ({ place: sight })), ...data.rooms.map((item) => ({ place: item.place, room: true }))]) {
-    const x = (lng - place.lng) * scale;
-    const y = ((lat - place.lat) * scale) / wide;
-    const away = Math.hypot(x, y);
-    if (room ? Math.abs(x) < 75 && Math.abs(y) < 38 : away < 38) {
-      if (room) lat += (((y < 0 ? -38 : 38) - y) / scale) * wide;
-      else { lng += (x / (away || 1)) * (38 - away) / scale; lat += (((away ? y / away : 1) * (38 - away)) / scale) * wide; }
-    }
-  }
-  return [lng, lat];
+  return { pinned: pinned.map(({ stay }) => stay), small: small.map(({ stay }) => stay) };
 }
 
 let Marker = null;
+let drawnLevel = null;
+const levelOf = () => Math.floor(map.getZoom() * 2 + 0.01) / 2;
 function drawStays() {
   if (!map || !Marker) return;
-  const home = selected.kind === 'phong' || selected.kind === 'cho';
-  const zoom = home ? CLUSTER_UNTIL : Math.round(map.getZoom() * 2) / 2;
-  const { single, groups } = group(stays.filter(stayFits), zoom);
-  map.getSource('cho_o').setData(collection(single.map((stay) => feature('Point', lngLat(stay), {
-    ma: stay.ma, loai: stay.loai, ten: [shortName(stay.ten), stay.gia && shortPrice(stay)].filter(Boolean).join('\n'),
-  }))));
-  const wanted = new Map(groups.map((one) => [`${zoom}:${one.items.map(({ ma }) => ma).join()}`, one]));
-  for (const [key, marker] of clusters) if (!wanted.has(key)) { marker.remove(); clusters.delete(key); }
-  for (const [key, { items, spot }] of wanted) {
-    if (clusters.has(key)) continue;
-    const node = Object.assign(document.createElement('button'), { type: 'button', className: `bd-cum${items.length > 25 ? ' bd-cum-to' : ''}`, textContent: items.length });
-    node.setAttribute('aria-label', `${items.length} chỗ ở, bấm để phóng gần`);
-    node.dataset.trenBanDo = '';
-    node.addEventListener('click', (event) => {
-      event.stopPropagation();
-      look(map, boundsOf(items.map(lngLat)), { padding: covered(), maxZoom: 15 });
-    });
-    clusters.set(key, new Marker({ element: node, anchor: 'center', opacityWhenCovered: '1' }).setLngLat(spot).addTo(map));
+  const { kind, item } = selected;
+  const list = stays.filter(stayFits);
+  drawnLevel = levelOf();
+  // Đang xem một chỗ thì chỉ chỗ đó có ghim, các chỗ khác là chấm mờ.
+  const { pinned, small } = kind === 'phong' || kind === 'cho'
+    ? { pinned: kind === 'cho' ? [item] : [], small: list.filter((stay) => stay !== item) } : pickStays(list, drawnLevel);
+  map.getSource('cho_o').setData(collection(small.map((stay) => feature('Point', lngLat(stay), { ma: stay.ma }))));
+  map.getSource('giu_cho').setData(collection([...data.sights, ...pinned].map((place) => feature('Point', lngLat(place)))));
+  const wanted = new Set(pinned);
+  for (const [stay, { marker }] of stayPins) if (!wanted.has(stay)) { marker.remove(); stayPins.delete(stay); }
+  for (const stay of wanted) {
+    let one = stayPins.get(stay);
+    if (!one) {
+      one = pin({ name: shortName(stay.ten), label: stay.gia && shortPrice(stay), photo: stay.bia, className: 'ghim-nha' });
+      one.node.addEventListener('click', (event) => { event.stopPropagation(); select({ kind: 'cho', item: stay }); });
+      one.marker = new Marker({ element: one.node, anchor: 'center', opacityWhenCovered: '1' }).setLngLat(lngLat(stay)).addTo(map);
+      stayPins.set(stay, one);
+    }
+    const chosen = kind === 'cho' && stay === item;
+    one.node.classList.toggle('ghim-chon', chosen);
+    one.rank = chosen ? 20 : 1 - Math.min(rankOf(stay), 999) / 1000;
+    one.marker.getElement().style.zIndex = chosen ? 20 : 0;
   }
 }
 
@@ -495,6 +472,7 @@ document.addEventListener('change', ({ target }) => {
 });
 addEventListener('keydown', (event) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close(); });
 addEventListener('popstate', () => {
+  closing = false;
   if (!leftGallery() && selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false });
 });
 
@@ -509,7 +487,7 @@ async function open() {
   const staysReady = loadStays().catch(console.error);
   const opened = await openMap({
     box, bounds: START, cooperative: window !== top, sights: data.sights,
-    tiles: data.tiles, sources: { duong_di: empty(), cho_o: empty(), cho_o_chon: empty(), giu_cho: { type: 'geojson', data: collection(data.sights.map((sight) => feature('Point', lngLat(sight)))) } }, lines, dots,
+    tiles: data.tiles, sources: { duong_di: empty(), cho_o: empty(), giu_cho: empty() }, lines, dots,
   });
   map = opened.map;
   const { GeolocateControl } = opened.library;
@@ -563,6 +541,8 @@ async function open() {
   });
   // Bắt đầu kéo bản đồ thì hạ bảng thông tin xuống cho rộng chỗ.
   map.on('dragstart', () => { if (sheet.stop() !== 'thap') sheet.go('thap'); });
+  // Đang phóng thì hiện dần ngay, không đợi khách nhấc tay.
+  map.on('zoom', () => { if (levelOf() !== drawnLevel) { drawStays(); arrange(); } });
   map.on('moveend', () => { drawStays(); arrange(); if (selected.kind === 'tat-ca') fillList(); });
   reliefButton(map, document.querySelector('[data-lop]'));
 

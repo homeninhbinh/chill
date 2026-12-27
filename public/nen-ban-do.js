@@ -40,7 +40,6 @@ const INK = {
   'ten-duong': ['#56635f', '#ffffff', '#ffffff', '#33443f'],
   'ten-thon': ['#6b7874', '#ffffff', '#ffffff', '#22332f'],
   'ten-xa': ['#33443f', '#ffffff', '#ffffff', '#22332f'],
-  'cho-o-ten': ['#5e2a18', '#ffffff', '#ffffff', '#33180f'],
 };
 
 const CREDIT = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Microsoft, Google Open Buildings | Ảnh: Copernicus Sentinel 2024 đã chỉnh sửa | Độ cao: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen Joerd</a>';
