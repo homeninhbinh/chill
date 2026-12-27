@@ -2,7 +2,7 @@
 // Chỗ ở có `radius` lớn hơn 0 là chưa chắc vị trí: chấm chỉ gần đúng, chỗ thật nằm trong vòng tròn.
 
 const VERSION = new URL(import.meta.url).search;
-const [{ pin, ring }, { countInterest, sendToZalo }, { dragSheet }, { leftGallery, openGallery }, {
+const [{ pin, ring }, { copy, countInterest, sendToZalo }, { dragSheet }, { leftGallery, openGallery }, {
   BLUE, boundsOf, collection, feature, lngLat, look, names, openMap, reducedMotion, reliefButton, sayFailed, settled, showArea, small, stackLevels, tidy,
 }] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/bo-anh.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
 
@@ -24,6 +24,12 @@ const sheet = dragSheet({
 let map = null;
 let stays = [];
 let selected = { kind: 'tat-ca' };
+// Danh sách và khung bản đồ khách đang xem trước khi mở một thẻ, để đóng thẻ thì về đúng chỗ cũ.
+let left = null;
+let restoring = false;
+const scroller = document.querySelector('.bd-trong');
+// Đường dẫn mở lại đúng thẻ đang xem.
+const addressOf = ({ kind, item }) => location.pathname + (kind === 'cho' ? `?cho=${item.ma}` : kind === 'phong' ? `?phong=${item.id}` : '');
 const filter = { gan: '', loai: '', gia: '', luu: false };
 const NEAR_KM = 3;
 const PAGE = 20;
@@ -207,14 +213,49 @@ async function showPhotos(stay) {
   }));
 }
 
-function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
+// Nhớ vài nhà vừa xem trong máy của khách, để gợi ý ở ô tìm.
+const SEEN = 'da-xem';
+const seen = (() => { try { return JSON.parse(localStorage.getItem(SEEN)) ?? []; } catch { return []; } })();
+function rememberSeen(ma) {
+  seen.splice(0, seen.length, ...[ma, ...seen.filter((other) => other !== ma)].slice(0, 5));
+  try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch { /* Trình duyệt chặn lưu thì chỉ nhớ tới khi đóng trang. */ }
+}
+
+function goBackTo({ stop, scroll, view }) {
+  sheet.go(stop);
+  scroller.scrollTop = scroll;
+  if (!map || !view) return;
+  // Danh sách vẫn còn nguyên, nên khi bản đồ về khung cũ thì không xếp lại.
+  restoring = true;
+  map.jumpTo(view);
+  restoring = false;
+}
+
+async function share() {
+  const { kind, item } = selected;
+  const path = kind === 'cho' ? `/cho-o/${item.ma}` : card(`${kind}:${item.id}`).querySelector(kind === 'phong' ? 'a[href^="/phong/"]' : 'a[href^="/di-choi/"]').getAttribute('href');
+  const url = new URL(path, location.origin).href;
+  const title = kind === 'cho' ? item.ten : item.name;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    await navigator.share({ title, url }).catch(() => {});
+    return;
+  }
+  say(await copy(url) ? 'Đã chép đường dẫn, bạn dán để gửi đi.' : `Đường dẫn: ${url}`);
+}
+
+function select(next, { focus = true, remember = true, zoom = 0, back = false } = {}) {
   const before = selected;
+  if (before.kind === 'tat-ca' && next.kind !== 'tat-ca') {
+    left = { stop: sheet.stop(), scroll: scroller.scrollTop, view: map && { center: lngLat(map.getCenter()), zoom: map.getZoom(), bearing: map.getBearing?.() ?? 0, pitch: map.getPitch?.() ?? 0 } };
+  }
   selected = next;
   const { kind, item } = next;
   const node = card(kind === 'phong' ? `phong:${item.id}` : kind === 'diem' ? `diem:${item.id}` : kind);
   for (const other of cards) other.hidden = other !== node;
-  sheet.go(kind === 'tat-ca' ? 'thap' : 'giua');
-  document.querySelector('.bd-trong').scrollTop = 0;
+  if (kind !== 'tat-ca' || !back) {
+    sheet.go(kind === 'tat-ca' ? 'thap' : 'giua');
+    scroller.scrollTop = 0;
+  }
   if (kind === 'cho') {
     node.querySelector('[data-cho-ten]').textContent = item.ten;
     node.querySelector('[data-cho-gia]').textContent = stayPrice(item);
@@ -234,12 +275,14 @@ function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
     if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${item.ten} (${homeName(item)}). Còn phòng trống không${item.gia && !item.nguonGia ? '' : ' và giá bao nhiêu'} ạ?`;
   }
   showSaved();
-  if ((kind === 'cho' || kind === 'phong') && before.item !== item) countInterest('xem', item.ma);
-  if (kind === 'tat-ca') fillList();
+  if ((kind === 'cho' || kind === 'phong') && before.item !== item) { countInterest('xem', item.ma); rememberSeen(item.ma); }
+  if (kind === 'tat-ca' && !back) fillList();
   if (focus) node.querySelector('[tabindex="-1"]').focus({ preventScroll: true });
   // Nút quay lại của điện thoại sẽ đóng thẻ đang xem thay vì rời trang.
-  if (remember && kind !== 'tat-ca') history[before.kind === 'tat-ca' ? 'pushState' : 'replaceState']({ the: true }, '');
+  if (remember && kind !== 'tat-ca') history[before.kind === 'tat-ca' ? 'pushState' : 'replaceState']({ the: true }, '', addressOf(next));
+  if (kind === 'tat-ca' && location.search) history.replaceState(history.state, '', location.pathname);
   drawSelection();
+  if (kind === 'tat-ca' && back && left) goBackTo(left);
   if (kind === 'phong') showRides(node, `phong=${item.id}`, item.place);
   if (kind === 'cho') showRides(node, `cho=${item.ma}`, item);
   if (kind === 'diem') bring(lngLat(placeOf(next)), zoom);
@@ -248,7 +291,7 @@ function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
 function close() {
   if (selected.kind === 'tat-ca') return;
   if (history.state?.the) history.back();
-  else select({ kind: 'tat-ca' }, { focus: false });
+  else select({ kind: 'tat-ca' }, { focus: false, back: Boolean(left) });
 }
 
 function drawSelection() {
@@ -303,6 +346,12 @@ function inView() {
   return seen.sort((a, b) => order(a) - order(b));
 }
 
+function pointAt({ kind, item }, on) {
+  if (!map || selected.kind !== 'tat-ca') return;
+  if (kind === 'phong') return roomPins.get(item.id)?.node.classList.toggle('ghim-chon', on);
+  map.getSource('cho_o_chon').setData(collection(on ? [feature('Point', lngLat(item))] : []));
+}
+
 function row({ kind, item, place }) {
   const node = document.createElement('li');
   const button = Object.assign(document.createElement('button'), { type: 'button' });
@@ -319,6 +368,12 @@ function row({ kind, item, place }) {
   if (price) text.append(Object.assign(document.createElement('span'), { className: 'bd-gia', textContent: price }));
   button.append(text);
   button.addEventListener('click', () => select({ kind, item }, { zoom: 14 }));
+  // Rê chuột hoặc dùng bàn phím tới nhà nào thì nhà đó nổi lên trên bản đồ.
+  const point = (on) => () => pointAt({ kind, item }, on);
+  button.addEventListener('pointerenter', ({ pointerType }) => { if (pointerType === 'mouse') pointAt({ kind, item }, true); });
+  button.addEventListener('pointerleave', point(false));
+  button.addEventListener('focus', () => { if (button.matches(':focus-visible')) pointAt({ kind, item }, true); });
+  button.addEventListener('blur', point(false));
   node.append(button);
   return node;
 }
@@ -435,21 +490,30 @@ function showNear(id) {
 
 // Tìm trong điểm du lịch, phòng của web, và các chỗ ở theo tên, loại, khu hoặc mã như "Home 001".
 const searchable = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
-function find() {
+const suggestions = () => [
+  ...seen.map((ma) => {
+    const room = data.rooms.find((one) => one.ma === ma);
+    const stay = stays.find((one) => one.ma === ma);
+    return room ? { kind: 'phong', item: room, name: room.name, note: 'Vừa xem' } : stay && { kind: 'cho', item: stay, name: stay.ten, note: 'Vừa xem' };
+  }).filter(Boolean).slice(0, 3),
+  ...data.sights.slice(0, 5).map((item) => ({ kind: 'diem', item, name: item.name, note: 'Chỗ chơi' })),
+];
+
+function find({ suggest = false } = {}) {
   const words = searchable(search.value).split(/\s+/).filter(Boolean);
   clearButton.hidden = !search.value;
-  results.hidden = !words.length;
-  if (!words.length) return;
+  results.hidden = !words.length && !suggest;
+  if (results.hidden) return;
   const code = /^(?:ma|home)?\s*0*(\d+)$/.exec(searchable(search.value).trim())?.[1];
   const wanted = (item, text) => String(item.ma) === code || has(text);
   const has = (text) => words.every((word) => searchable(text).includes(word));
-  const found = [
+  const found = !words.length ? suggestions() : [
     ...data.sights.filter(({ name }) => has(name)).map((item) => ({ kind: 'diem', item, name: item.name, note: 'Chỗ chơi' })),
     ...data.rooms.filter((room) => wanted(room, room.name)).map((item) => ({ kind: 'phong', item, name: item.name, note: item.price })),
     ...stays.filter((stay) => wanted(stay, `${stay.ten} ${stayKind(stay)}`)).map((item) => ({ kind: 'cho', item, name: item.ten, note: `${stayKind(item)}${item.gia ? `, ${shortPrice(item)}` : ''}` })),
   ];
   const LIMIT = 20;
-  document.querySelector('[data-tim-bao]').textContent = !found.length ? 'Không thấy. Thử tên homestay, điểm chơi như Tam Cốc, hoặc loại chỗ ở như resort.'
+  document.querySelector('[data-tim-bao]').textContent = !words.length ? 'Gợi ý cho bạn' : !found.length ? 'Không thấy. Thử tên homestay, điểm chơi như Tam Cốc, hoặc loại chỗ ở như resort.'
     : found.length > LIMIT ? `Có ${found.length} chỗ, đang hiện ${LIMIT} chỗ đầu.` : `Có ${found.length} chỗ.`;
   document.querySelector('[data-tim-ra]').replaceChildren(...found.slice(0, LIMIT).map(({ kind, item, name, note }) => {
     const button = Object.assign(document.createElement('button'), { type: 'button' });
@@ -465,9 +529,10 @@ function find() {
   }));
 }
 
-search.addEventListener('input', find);
+search.addEventListener('input', () => find({ suggest: true }));
+search.addEventListener('focus', () => find({ suggest: true }));
 search.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') document.querySelector('[data-tim-ra] button')?.click();
+  if (event.key === 'Enter' && search.value.trim()) document.querySelector('[data-tim-ra] button')?.click();
 });
 clearButton.addEventListener('click', () => { search.value = ''; find(); search.focus(); });
 const roomById = (id) => data.rooms.find((room) => room.id === id);
@@ -482,6 +547,7 @@ document.addEventListener('click', (event) => {
   if (plain && at('bay')) select({ kind: 'diem', item: bySight.get(at('bay').dataset.bay) }, { zoom: 13.5 });
   if (at('gan')) showNear(at('gan').dataset.gan);
   if (at('luu')) toggleSaved();
+  if (at('chia-se')) share();
   if (at('them')) fillList({ more: true });
   if (at('chi-luu')) { Object.assign(filter, { luu: !filter.luu, gan: '', loai: '', gia: '' }); applyFilter(); if (filter.luu) sheet.go('giua'); }
   if (at('ve')) close();
@@ -493,15 +559,31 @@ document.addEventListener('change', ({ target }) => {
   filter[target.dataset.loc] = target.value;
   applyFilter();
 });
-addEventListener('keydown', (event) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close(); });
+addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if (results.hidden) return close();
+  search.value = '';
+  search.blur();
+  find();
+});
 addEventListener('popstate', () => {
-  if (!leftGallery() && selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false });
+  if (!leftGallery() && selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false, back: Boolean(left) });
 });
 
 async function loadStays() {
   const response = await fetch(`/api/cho-o${VERSION}`);
   if (!response.ok) throw new Error(`cho-o: ${response.status}`);
   stays = (await response.json()).filter((stay) => !data.rooms.some((room) => room.ma === stay.ma));
+}
+
+// Lời nhắc ngắn nổi trên bản đồ.
+function say(text) {
+  const note = document.createElement('p');
+  note.className = 'bd-nhac';
+  note.setAttribute('role', 'status');
+  note.textContent = text;
+  box.append(note);
+  setTimeout(() => note.remove(), 5000);
 }
 
 async function open() {
@@ -524,14 +606,6 @@ async function open() {
   // Vị trí của khách chỉ dùng để vẽ chấm xanh trong trình duyệt này.
   const locate = new GeolocateControl({ trackUserLocation: true, fitBoundsOptions: { maxZoom: 14 }, positionOptions: { enableHighAccuracy: true } });
   map.addControl(locate, 'bottom-right');
-  const say = (text) => {
-    const note = document.createElement('p');
-    note.className = 'bd-nhac';
-    note.setAttribute('role', 'status');
-    note.textContent = text;
-    box.append(note);
-    setTimeout(() => note.remove(), 5000);
-  };
   locate.on('outofmaxbounds', () => say('Bạn đang ở ngoài khu vực Ninh Bình.'));
   locate.on('error', () => say('Chưa lấy được vị trí. Hãy cho phép trình duyệt dùng vị trí.'));
 
@@ -563,7 +637,7 @@ async function open() {
   });
   // Bắt đầu kéo bản đồ thì hạ bảng thông tin xuống cho rộng chỗ.
   map.on('dragstart', () => { if (sheet.stop() !== 'thap') sheet.go('thap'); });
-  map.on('moveend', () => { drawStays(); arrange(); if (selected.kind === 'tat-ca') fillList(); });
+  map.on('moveend', () => { drawStays(); arrange(); if (selected.kind === 'tat-ca' && !restoring) fillList(); });
   reliefButton(map, document.querySelector('[data-lop]'));
 
   look(map, START, { instant: true, padding: covered() });
