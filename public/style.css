@@ -585,6 +585,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .ghim-nha .ghim-tron { width: 2.4rem; height: 2.4rem; aspect-ratio: 1; border-width: 2.5px; background: #b4512f; animation: hien-ghim .25s ease-out; }
 .ghim-nha .ghim-chu b { padding: 0; background: none; color: inherit; font-weight: 400; }
 .bd-ve-tinh .ghim-nha .ghim-chu b { color: #fff; text-shadow: inherit; }
+/* Nền trắng để đọc được khi đường đi chạy ngang qua nhãn */
+.ghim-nha.ghim-chon .ghim-chu, .ghim-gan:not(.ghim-phong) .ghim-chu { max-width: 9rem; padding: .15rem .45rem; border-radius: 8px; background: rgb(255 255 255 / .92); text-shadow: none; }
 .ghim-nha.ghim-chon .ghim-tron { width: 3.1rem; height: 3.1rem; border-color: #b4512f; }
 @keyframes hien-ghim { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ghim-nha .ghim-tron { animation: none; } }
