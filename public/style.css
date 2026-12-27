@@ -178,6 +178,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .loai-phong li { padding: .4rem .9rem; border-radius: 999px; background: var(--sang); font-weight: 600; }
 .tien-nghi { columns: 2 14rem; column-gap: 2rem; max-width: 65ch; }
 .tien-nghi li { padding: .35rem 0; border-bottom: 1px solid #ccd8d3; break-inside: avoid; }
+.chi-duong { display: inline-block; padding-block: .6rem; font-weight: 600; text-underline-offset: .3em; }
 .hoi-phong { align-self: start; display: grid; gap: .9rem; padding: 1.5rem; border-radius: var(--bo); background: #fff; box-shadow: 0 0 0 1px #dfe8e2, 0 14px 36px -16px rgb(12 51 47 / .35); }
 .hoi-phong .gia b { font-size: 1.6rem; }
 

@@ -365,6 +365,7 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
     getContainer: () => holder,
     getZoom: () => view.getZoom() - 1,
     getCenter: () => view.getCenter(),
+    unproject: (point) => view.containerPointToLatLng(point),
     project: (point) => view.latLngToContainerPoint(latLng(Array.isArray(point) ? point : [point.lng, point.lat])),
     setPaintProperty(layer, key, value) {
       if (layer === 'cho-o' && key === 'circle-opacity') stays.opacity = value;

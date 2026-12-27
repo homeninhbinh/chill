@@ -145,6 +145,10 @@ test('trang riêng của chỗ ở: chỉ lên Google khi chủ nhà đã hợp 
   assert.match(before, /content="noindex"/);
   assert.match(before, /không phải trang của chỗ ở/);
   assert.doesNotMatch(before, /ld\+json/);
+  assert.match(before, /maps\/dir\/\?api=1&(amp;)?destination=\d+\.\d+,\d+/);
+  // Vị trí chưa chắc thì chỉ đường theo tên, không theo điểm.
+  const rough = app.store.publicStays().find(({ radius }) => radius);
+  assert.match(await (await get((await get(`/cho-o/${rough.ma}`)).headers.get('location'))).text(), new RegExp(`destination=${encodeURIComponent(`${rough.ten}, Ninh Bình`).replace(/[.*()]/g, '\\$&')}`));
   assert.doesNotMatch(before, /NaN|undefined|\[object/);
   assert.match(before, new RegExp(`data-ma="${ma}"`));
   assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /cho-o\/\d/);

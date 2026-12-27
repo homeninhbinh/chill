@@ -39,7 +39,20 @@ const stayPins = new Map();
 const sightPins = new Map();
 const roomPins = new Map();
 const START = boundsOf([...data.sights.filter(({ far }) => !far), ...data.rooms.map((room) => room.place)].map(lngLat));
-const arrange = () => tidy(document.querySelector('.bd-khung'), [...roomPins.values(), ...stayPins.values(), ...sightPins.values()]);
+function arrange() {
+  const pins = [...roomPins.values(), ...stayPins.values(), ...sightPins.values()];
+  tidy(document.querySelector('.bd-khung'), pins);
+  // Giữ chỗ cho cả hình tròn và nhãn, để tên xã, tên làng không viết đè lên.
+  const { left: x, top: y } = map.getContainer().getBoundingClientRect();
+  const kept = pins.filter(({ node }) => node.offsetParent).flatMap(({ node }) => {
+    const circle = node.querySelector('.ghim-tron').getBoundingClientRect();
+    const spots = [[(circle.left + circle.right) / 2, (circle.top + circle.bottom) / 2]];
+    const label = !node.classList.contains('ghim-gon') && node.querySelector('.ghim-chu').getBoundingClientRect();
+    if (label) for (let i = 1; i < 6; i += 2) spots.push([label.left + (label.width * i) / 6, (label.top + label.bottom) / 2]);
+    return spots.map(([left, top]) => feature('Point', lngLat(map.unproject([left - x, top - y]))));
+  });
+  map.getSource('giu_cho').setData(collection(kept));
+}
 const empty = () => ({ type: 'geojson', data: collection([]) });
 // Phần bản đồ đang bị ô tìm kiếm và bảng thông tin che.
 const covered = () => (small ? { top: header.offsetHeight, bottom: Math.min(sheet.visible(), innerHeight * 0.46) } : {});
@@ -254,10 +267,9 @@ function select(next, { focus = true, remember = true, zoom = 0, back = false } 
     node.querySelector('[data-cho-gia]').textContent = stayPrice(item);
     node.querySelector('[data-cho-khu]').textContent = `${stayKind(item)} · ${homeName(item)}${item.radius ? ' · vị trí gần đúng' : ''}`;
     node.querySelector('details').open = false;
-    // Chỗ chưa chắc vị trí thì không chỉ đường, để khách khỏi đi nhầm.
-    const way = node.querySelector('[data-chi-duong]');
-    way.hidden = item.radius > 0;
-    way.href = `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}`;
+    // Chỗ chưa chắc vị trí thì tìm theo tên, để khách khỏi đi nhầm tới chấm gần đúng.
+    const target = item.radius ? `${item.ten}, Ninh Bình` : `${item.lat},${item.lng}`;
+    node.querySelector('[data-chi-duong]').href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`;
     showPhotos(item);
     // Máy chủ tự đổi sang đường dẫn có tên chỗ ở.
     const page = `/cho-o/${item.ma}`;
@@ -389,6 +401,12 @@ function fillList({ more = false } = {}) {
   document.querySelector('[data-them]').hidden = found.length <= shown;
 }
 
+// Trên ghim chật chỗ nên viết gọn: khoảng 570k, khoảng 1,1tr.
+const pinPrice = ({ gia, nguonGia, giaDen }) => {
+  const tight = gia < 1_000_000 ? `${Math.round(gia / 1000)}k` : `${(gia / 1_000_000).toFixed(1).replace('.0', '').replace('.', ',')}tr`;
+  return `${nguonGia ? 'khoảng ' : giaDen ? 'từ ' : ''}${tight}`;
+};
+
 // Giống Google Maps: nhìn xa thì chỉ chỗ được khách quan tâm nhất có ghim ảnh và tên, chỗ khác là chấm nhỏ hoặc chưa hiện.
 // Phóng gần thì rộng chỗ hơn, nên các chỗ còn lại tự hiện dần. `hang` càng nhỏ càng được quan tâm.
 const ALL_FROM = 15.5;
@@ -432,13 +450,12 @@ function drawStays() {
   if (kind !== 'tat-ca') pointed = null;
   if (pointed && !pinned.includes(pointed)) pinned.push(pointed);
   map.getSource('cho_o').setData(collection(small.map((stay) => feature('Point', lngLat(stay), { ma: stay.ma }))));
-  map.getSource('giu_cho').setData(collection([...data.sights, ...pinned].map((place) => feature('Point', lngLat(place)))));
   const wanted = new Set(pinned);
   for (const [stay, { marker }] of stayPins) if (!wanted.has(stay)) { marker.remove(); stayPins.delete(stay); }
   for (const stay of wanted) {
     let one = stayPins.get(stay);
     if (!one) {
-      one = pin({ name: shortName(stay.ten), label: stay.gia && shortPrice(stay), photo: stay.bia, className: 'ghim-nha' });
+      one = pin({ name: shortName(stay.ten), label: stay.gia && pinPrice(stay), photo: stay.bia, className: 'ghim-nha' });
       one.node.addEventListener('click', (event) => { event.stopPropagation(); select({ kind: 'cho', item: stay }); });
       one.marker = new Marker({ element: one.node, anchor: 'center', opacityWhenCovered: '1' }).setLngLat(lngLat(stay)).addTo(map);
       stayPins.set(stay, one);

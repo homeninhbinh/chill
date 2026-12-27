@@ -83,7 +83,7 @@ Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và kh�
 
 ### Khoảng giá của các chỗ chưa đăng thành phòng
 
-Bảng `stay_prices` giữ giá của các chỗ trong `lib/cho-o.json`. Nhập từng chỗ ở ô tra, hoặc bấm **Mở tệp giá** và chọn tệp JSON dạng `[{ name, lat, lng, price, priceMax, source }]`, khớp theo tên và toạ độ. Dòng có `source` là giá tham khảo: web làm tròn, ghi chữ "khoảng" và ghi nguồn. Giá tự nhập không bị tệp ghi đè. Không đưa tệp giá lên kho mã.
+Bảng `stay_prices` giữ giá của các chỗ trong `lib/cho-o.json`. Nhập từng chỗ ở ô tra, hoặc bấm **Mở tệp giá** và chọn tệp JSON dạng `[{ name, lat, lng, price, priceMax, source }]`, khớp theo tên và toạ độ. Dòng có `source` là giá tham khảo: web làm tròn, ghi chữ "khoảng" và ghi nguồn. Giá tự nhập không bị tệp ghi đè. Trên máy chủ thì nạp bằng `sudo docker compose exec -T web node scripts/nap-gia.js < gia.json`. Không đưa tệp giá lên kho mã.
 
 ### Ảnh thật của Home
 
@@ -199,7 +199,7 @@ Mỗi chỗ có tối đa 50 ảnh, ảnh đầu là ảnh bìa. Thẻ trên b�
 
 - Khách chỉ thấy các chỗ ở được đánh dấu trong mục **Homestay trên web** của trang quản trị, và phải có ít nhất một ảnh. Lúc đầu là 58 chỗ trong `lib/nha-chon.json`, chọn theo số sao, số đánh giá và số ảnh, xếp từ nổi bật nhất. Danh sách chỉ dùng một lần khi tạo bảng `stay_picks`, sau đó sửa trong trang quản trị; thứ tự thì bản đồ vẫn dùng. Bỏ dấu chỉ ẩn, ảnh và giá vẫn giữ. Phòng tự đăng thì chỉ cần có ảnh.
 - Tên, ảnh, khoảng giá và vị trí của các chỗ đang hiện đều công khai. Địa chỉ, điện thoại chủ nhà và ghi chú riêng thì không. Khách liên hệ qua Zalo của web.
-- Chỗ có `gan: true` trong `lib/cho-o.json` là chỗ có toạ độ chưa đáng tin: lệch hơn 100 m so với nguồn khác, trùng toạ độ với từ hai chỗ khác, hoặc rơi xuống nước. Chỗ đó hiện một chấm gần đúng (`roughPlace` trong `lib/geo.js`), kèm vòng tròn. Kiểm tra lại toạ độ rồi thì xoá `gan`.
+- Chỗ có `gan: true` trong `lib/cho-o.json` là chỗ có toạ độ chưa đáng tin: lệch hơn 100 m so với nguồn khác, trùng toạ độ với từ hai chỗ khác, hoặc rơi xuống nước. Chỗ đó hiện một chấm gần đúng (`roughPlace` trong `lib/geo.js`), kèm vòng tròn, nút **Chỉ đường** tìm theo tên thay vì theo điểm. Kiểm tra lại toạ độ rồi thì xoá `gan`.
 - `lib/cho-dat.bin.gz` đánh dấu nước, đất và nhà cửa, tạo bằng `scripts/ban-do-nen/ve-cho-dat.py`.
 - `toPublic` trong `lib/store.js` là nơi duy nhất tạo dữ liệu phòng cho khách, và chỉ liệt kê trường được phép.
 - Ảnh tải lên bị xoá GPS và thông tin máy ảnh. Web không nhận ra được số điện thoại hay biển hiệu trong ảnh, nên bạn cần tự kiểm tra.
