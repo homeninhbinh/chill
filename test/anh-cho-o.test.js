@@ -15,13 +15,14 @@ test('nạp ảnh cho chỗ ở khi web đang chạy, nạp lại thì thay ản
   const [folder, dataDir] = [join(dir, 'dot-1'), join(dir, 'data')];
   mkdirSync(join(folder, 'a'), { recursive: true });
   copyFileSync(path('../scripts/mau/room-deluxe-nho.webp'), join(folder, 'a/1.webp'));
+  copyFileSync(path('../scripts/mau/room-deluxe.webp'), join(folder, 'a/2.webp'));
   const app = createApp({ dataDir, google: {} });
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   t.after(() => { app.server.close(); app.server.closeAllConnections(); rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${app.server.address().port}`;
-  const load = (list) => {
+  const load = (list, ...flags) => {
     writeFileSync(join(folder, 'anh.json'), JSON.stringify(list));
-    return execFileSync(process.execPath, [path('../scripts/nap-anh.js'), folder], { env: { ...process.env, DATA_DIR: dataDir }, encoding: 'utf8' });
+    return execFileSync(process.execPath, [path('../scripts/nap-anh.js'), ...flags, folder], { env: { ...process.env, DATA_DIR: dataDir }, encoding: 'utf8' });
   };
   const stay = STAYS[2];
   const item = (count, change) => ({ name: stay.ten, lat: stay.lat, lng: stay.lng, photos: Array(count).fill({ file: 'a/1.webp', small: 'a/1.webp' }), ...change });
@@ -52,5 +53,10 @@ test('nạp ảnh cho chỗ ở khi web đang chạy, nạp lại thì thay ản
   assert.equal(app.store.stayPhotos(ma).length, 2);
   assert.equal(readdirSync(app.store.stayPhotoDir).length, 4, 'tệp ảnh cũ đã xoá');
   assert.equal((await fetch(`${base}/anh/${bia}`)).status, 404);
+  const added = { photos: [{ file: 'a/2.webp', small: 'a/1.webp' }, { file: 'a/1.webp', small: 'a/1.webp' }] };
+  const kept = app.store.stayPhotos(ma);
+  for (let i = 0; i < 2; i += 1) load([item(0, added)], '--them');
+  assert.equal(app.store.stayPhotos(ma).length, 3, 'nạp thêm thì giữ ảnh cũ, ảnh đã có không thêm lần nữa');
+  assert.deepEqual(app.store.stayPhotos(ma).slice(0, 2), kept);
   assert.deepEqual(await (await fetch(`${base}/api/cho-o/999999/anh`)).json(), []);
 });

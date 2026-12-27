@@ -1,11 +1,12 @@
 // Nạp ảnh cho các chỗ ở trong lib/cho-o.json: node scripts/nap-anh.js <thư mục>...
 // Mỗi thư mục có anh.json dạng [{ name, lat, lng, photos: [{ file, small }] }] và các tệp ảnh.
-// Chạy được khi web đang mở. Chạy lại thì ảnh của chỗ có trong danh sách được thay.
+// Chạy được khi web đang mở. Chạy lại thì ảnh của chỗ có trong danh sách được thay. Thêm --them thì giữ ảnh cũ, ảnh mới xếp sau.
 import { readFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { openStore } from '../lib/store.js';
 
-const folders = process.argv.slice(2);
+const more = process.argv.includes('--them');
+const folders = process.argv.slice(2).filter((name) => name !== '--them');
 if (!folders.length) {
   console.error('Hãy ghi thư mục chứa ảnh.');
   process.exit(1);
@@ -20,9 +21,9 @@ let photos = 0;
 for (const folder of folders) {
   for (const item of JSON.parse(readFileSync(join(folder, 'anh.json'), 'utf8'))) {
     try {
-      const saved = store.saveStayPhotos(item, item.photos.map(({ file, small }) => ({ file: read(folder, file), small: read(folder, small) })));
+      const saved = store.saveStayPhotos(item, item.photos.map(({ file, small }) => ({ file: read(folder, file), small: read(folder, small) })), { more });
       if (saved) stays++;
-      else console.log(`Bỏ qua ${item.name}: không khớp chỗ nào trên web.`);
+      else console.log(`Bỏ qua ${item.name}: không khớp chỗ nào trên web, hoặc ảnh đã có đủ.`);
       photos += saved;
     } catch (error) {
       console.log(`Bỏ qua ${item.name}: ${error.message}`);

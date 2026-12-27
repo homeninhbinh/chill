@@ -193,7 +193,7 @@ Không chạy `docker compose down -v`, vì `-v` xoá volume chứa toàn bộ d
 bash scripts/nap-anh.sh /thư-mục-có-các-tệp-tar
 ```
 
-Mỗi chỗ có tối đa 50 ảnh, ảnh đầu là ảnh bìa. Thẻ trên bản đồ có 6 ảnh đầu và nút mở cả bộ (`public/bo-anh.js`), ảnh chỉ tải khi khách xem tới. Nạp lại một chỗ thì ảnh của chỗ đó được thay. Tệp nằm trong `anh-cho-o` của thư mục dữ liệu và không nằm trong bản sao lưu, nên hãy giữ tệp tar. Phòng đã đăng mà chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã.
+Mỗi chỗ có tối đa 50 ảnh, ảnh đầu là ảnh bìa. Thẻ trên bản đồ có 6 ảnh đầu và nút mở cả bộ (`public/bo-anh.js`), ảnh chỉ tải khi khách xem tới. Nạp lại một chỗ thì ảnh của chỗ đó được thay; thêm `--them` ở cuối lệnh thì giữ ảnh cũ và xếp ảnh mới vào sau. Tệp nằm trong `anh-cho-o` của thư mục dữ liệu và không nằm trong bản sao lưu, nên hãy giữ tệp tar. Phòng đã đăng mà chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã.
 
 ## Khách thấy gì
 
@@ -225,6 +225,7 @@ Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và to�
 | `public/nen-ban-do.js` | Phần chung của bản đồ miễn phí: màu sắc, kiểu phẳng và vệ tinh 3D |
 | `public/dia-hinh.js`, `public/bang-keo.js` | Trang bản đồ kín màn hình và bảng kéo |
 | `lib/cho-o.js` | Các chỗ ở khác |
+| `lib/noi-sang.json` | Các nơi sang: mã địa điểm Google Maps cho nút Chỉ đường, số phòng kèm nguồn |
 | `public/ban-do.js` | Bản đồ Google |
 | `public/ghim.js` | Ghim và vòng tròn dùng chung cho hai bản đồ |
 | `google/` | Kiểu bản đồ để tải lên Google Cloud |

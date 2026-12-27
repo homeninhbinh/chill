@@ -304,7 +304,7 @@ export function reliefButton(map, button) {
 // Mỗi nhãn thử lần lượt phải, dưới, trái, trên hình tròn. Không chỗ nào trống thì chỉ còn hình tròn.
 const SIDES = ['phai', 'duoi', 'trai', 'tren'];
 export function tidy(box, pins) {
-  const edge = box.getBoundingClientRect();
+  const edge = (box.querySelector('#ban-do') ?? box).getBoundingClientRect();
   const shown = [...pins].filter(({ node }) => node.offsetParent).sort((a, b) => b.rank - a.rank);
   const items = shown.map(({ node }) => {
     node.classList.remove('ghim-gon');

@@ -86,14 +86,16 @@ function toggleSaved() {
 const homeName = ({ ma }) => `Home ${String(ma).padStart(3, '0')}`;
 const stayKind = ({ loai, khu }) => `${loai || 'Chỗ ở'} · ${khu}`;
 const money = (value) => `${value.toLocaleString('vi-VN')}đ`;
-const stayPrice = ({ gia, giaDen, nguonGia }) => {
-  if (!gia) return 'Hỏi giá qua Zalo';
-  const range = giaDen ? `từ ${money(gia)} đến ${money(giaDen)}` : money(gia);
-  return `${nguonGia ? `Khoảng ${range}` : `${range[0].toUpperCase()}${range.slice(1)}`} một đêm`;
+// Giá của các nơi sang (có placeId) là giá thấp nhất trên Google Maps, nên ghi "từ". Giá tham khảo khác ghi "khoảng".
+const priceWord = ({ giaDen, nguonGia, placeId }) => (giaDen || placeId ? 'từ ' : nguonGia ? 'khoảng ' : '');
+const stayPrice = (stay) => {
+  if (!stay.gia) return 'Hỏi giá qua Zalo';
+  const text = `${priceWord(stay)}${money(stay.gia)}${stay.giaDen ? ` đến ${money(stay.giaDen)}` : ''} một đêm`;
+  return text[0].toUpperCase() + text.slice(1);
 };
 // Tên dài thì cắt bớt trên bản đồ, bấm vào vẫn thấy đủ.
 const shortName = (name) => (name.length > 32 ? `${name.slice(0, 31).replace(/\s+\S*$/, '').replace(/[^\p{L}\p{N}]+(\p{L})?$/u, '')}…` : name);
-const shortPrice = ({ gia, giaDen, nguonGia }) => `${nguonGia ? 'khoảng ' : giaDen ? 'từ ' : ''}${money(gia)}`;
+const shortPrice = (stay) => (stay.giaDen ? `${stay.gia.toLocaleString('vi-VN')} - ${money(stay.giaDen)}` : `${priceWord(stay)}${money(stay.gia)}`);
 
 const ROUND = { 'line-cap': 'round', 'line-join': 'round' };
 const lines = [
@@ -193,7 +195,7 @@ async function showPhotos(stay) {
   const more = document.querySelector('[data-xem-anh]');
   more.hidden = true;
   list.replaceChildren();
-  note.textContent = `${stay.nguonGia ? `Giá tham khảo theo ${stay.nguonGia}, có thể khác theo ngày. ` : ''}${stay.radius ? 'Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ' : ''}Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở và hỏi đường vào.`;
+  note.textContent = `${stay.nguonGia ? `Giá tham khảo theo ${stay.nguonGia}, có thể khác theo ngày. ` : ''}${stay.soPhong ? `Số phòng theo ${stay.nguonPhong}. ` : ''}${stay.radius ? 'Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ' : ''}Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở và hỏi đường vào.`;
   const response = await fetch(`/api/cho-o/${stay.ma}/anh`).catch(() => null);
   const photos = response?.ok ? await response.json() : [];
   if (selected.item !== stay) return;
@@ -265,11 +267,11 @@ function select(next, { focus = true, remember = true, zoom = 0, back = false } 
   if (kind === 'cho') {
     node.querySelector('[data-cho-ten]').textContent = item.ten;
     node.querySelector('[data-cho-gia]').textContent = stayPrice(item);
-    node.querySelector('[data-cho-khu]').textContent = `${stayKind(item)} · ${homeName(item)}${item.radius ? ' · vị trí gần đúng' : ''}`;
+    node.querySelector('[data-cho-khu]').textContent = `${stayKind(item)}${item.soPhong ? ` · ${item.soPhong} phòng` : ''} · ${homeName(item)}${item.radius && !item.placeId ? ' · vị trí gần đúng' : ''}`;
     node.querySelector('details').open = false;
-    // Chỗ chưa chắc vị trí thì tìm theo tên, để khách khỏi đi nhầm tới chấm gần đúng.
-    const target = item.radius ? `${item.ten}, Ninh Bình` : `${item.lat},${item.lng}`;
-    node.querySelector('[data-chi-duong]').href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`;
+    // Biết mã địa điểm thì mở đúng nơi đó trên Google Maps. Chưa chắc vị trí thì tìm theo tên, để khách khỏi đi nhầm.
+    const target = item.placeId || item.radius ? `${item.ten}, Ninh Bình` : `${item.lat},${item.lng}`;
+    node.querySelector('[data-chi-duong]').href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}${item.placeId ? `&destination_place_id=${item.placeId}` : ''}`;
     showPhotos(item);
     // Máy chủ tự đổi sang đường dẫn có tên chỗ ở.
     const page = `/cho-o/${item.ma}`;
@@ -401,11 +403,9 @@ function fillList({ more = false } = {}) {
   document.querySelector('[data-them]').hidden = found.length <= shown;
 }
 
-// Trên ghim chật chỗ nên viết gọn: khoảng 570k, khoảng 1,1tr.
-const pinPrice = ({ gia, nguonGia, giaDen }) => {
-  const tight = gia < 1_000_000 ? `${Math.round(gia / 1000)}k` : `${(gia / 1_000_000).toFixed(1).replace('.0', '').replace('.', ',')}tr`;
-  return `${nguonGia ? 'khoảng ' : giaDen ? 'từ ' : ''}${tight}`;
-};
+// Trên ghim chật chỗ nên viết gọn: khoảng 570k, 1,1tr - 2,5tr.
+const tight = (value) => (value < 1_000_000 ? `${Math.round(value / 1000)}k` : `${(value / 1_000_000).toFixed(1).replace('.0', '').replace('.', ',')}tr`);
+const pinPrice = (stay) => (stay.giaDen ? `${tight(stay.gia)} - ${tight(stay.giaDen)}` : priceWord(stay) + tight(stay.gia));
 
 // Giống Google Maps: nhìn xa thì chỉ chỗ được khách quan tâm nhất có ghim ảnh và tên, chỗ khác là chấm nhỏ hoặc chưa hiện.
 // Phóng gần thì rộng chỗ hơn, nên các chỗ còn lại tự hiện dần. `hang` càng nhỏ càng được quan tâm.
