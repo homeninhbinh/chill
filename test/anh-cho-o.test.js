@@ -43,7 +43,7 @@ test('nạp ảnh cho chỗ ở khi web đang chạy, nạp lại thì thay ản
   assert.ok((await (await fetch(`${base}/cho-o`)).text()).includes(`/anh/${bia}`));
 
   const trip = await (await fetch(`${base}/chuyen-di?diem=tam-coc&ngay=1`)).text();
-  assert.ok(trip.includes(`/ban-do?cho=${ma}"`), 'chưa có phòng riêng thì gợi ý chỗ ở gần chuyến đi');
+  assert.ok(trip.includes(`href="/cho-o/${ma}/`), 'chưa có phòng riêng thì gợi ý chỗ ở gần chuyến đi');
 
   const id = app.store.createRoom({ name: stay.ten, place: `${stay.lat}, ${stay.lng}`, published: true });
   assert.equal(app.store.publicRoom(id).photos.length, 50, 'phòng chưa có ảnh riêng thì dùng ảnh của chỗ ở cùng mã');

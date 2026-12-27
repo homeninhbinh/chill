@@ -11,6 +11,7 @@ import { PlaceError } from './lib/geo.js';
 import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
 import { ImageError } from './lib/images.js';
 import { homeTableFile } from './lib/bang-home.js';
+import { isPushEndpoint, publicPushKey, pushAll } from './lib/bao-tin.js';
 import { InputError, openStore } from './lib/store.js';
 import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
 import { creditsPage, guidePage, guidePages, sightPage, staysPage, tripPage } from './lib/trang.js';
@@ -54,6 +55,9 @@ const FREE_MAP_CSP = [
   "default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'", "font-src 'self'",
   "img-src 'self' blob: data:", "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
 ].join('; ');
+
+// Trang quản trị cài được lên màn hình điện thoại và nhận thông báo khi có khách hỏi.
+const ADMIN_CSP = SECURITY['Content-Security-Policy'].concat("; manifest-src 'self'; worker-src 'self'");
 
 // Các tệp đã nén sẵn, nén thêm chỉ tốn công.
 const PACKED = new Set(['.woff2', '.png', '.webp', '.jpg']);
@@ -125,6 +129,12 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   const mapLimit = createLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
   const tripLimit = createLimiter({ max: 200, windowMs: 10 * 60 * 1000 });
   const routeLimit = createLimiter({ max: 10, windowMs: 10 * 60 * 1000 });
+  const askLimit = createLimiter({ max: 6, windowMs: 10 * 60 * 1000 });
+  const countLimit = createLimiter({ max: 120, windowMs: 10 * 60 * 1000 });
+  const notify = () => {
+    const endpoints = store.pushDevices();
+    return endpoints.length ? pushAll({ jwk: store.pushKey(), endpoints, contact: publicUrl || 'https://localhost', drop: store.dropPushDevice, fetchImpl }) : 0;
+  };
   const maps = {
     // Điều khoản Google không cho đặt bản đồ của họ cạnh bản đồ khác, nên có khoá thì chỉ dùng Google.
     free: !google.browserKey,
@@ -216,8 +226,32 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const home = pick?.room.place;
     const plan = pick?.plan ?? planTrip({ sights: chosen, days, ride, arrive, leave, orders });
     // Chưa có phòng nào của web thì gợi ý các chỗ ở khác nằm gần chuyến đi.
-    const nearby = rooms.length || !maps.free ? [] : staysNear({ stays: store.publicStays(), sights: chosen });
+    const nearby = !maps.free ? [] : staysNear({ stays: store.publicStays(), sights: chosen });
     return { ...when, chosen, cut, days, plan, ranked, nearby, room: pick?.room, lines: tripPaths({ home, plan, roads }) };
+  }
+
+  // Mã phòng có 10 ký tự, mã chỗ ở trong danh sách có tối đa 6 chữ số.
+  const publicHome = (id) => (/^\d{1,6}$/.test(id ?? '') ? maps.free && store.publicStayRoom(id) : store.publicRoom(id)) || null;
+
+  // Khách để lại số Zalo để được nhắn lại. Tiêu đề JSON bắt trình duyệt hỏi CORS, nên trang khác không gửi hộ được.
+  async function takeLead(req, res) {
+    if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Dữ liệu gửi lên không hợp lệ.');
+    if (!askLimit(clientIp(req))) throw new HttpError(429, 'Bạn gửi quá nhiều lần. Hãy đợi vài phút hoặc nhắn Zalo.');
+    const input = await readJson(req);
+    // Ô ẩn mà người thật không thấy. Máy tự điền thì coi như đã nhận rồi bỏ đi.
+    if (input.web) return sendJson(req, res, 200, { ok: true });
+    if (input.agree !== true) throw new HttpError(400, 'Bạn đánh dấu đồng ý để mình được liên hệ nhé.');
+    if (store.addLead(input)) Promise.resolve(notify()).catch((error) => console.error(error));
+    return sendJson(req, res, 200, { ok: true });
+  }
+
+  // Đếm lượt quan tâm từng chỗ. Không lưu IP hay gì khác về khách, và không đếm chủ web.
+  async function countInterest(req, res) {
+    if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Dữ liệu gửi lên không hợp lệ.');
+    const { kind, code } = await readJson(req, 200);
+    if (countLimit(clientIp(req)) && !auth.check(req)) store.countInterest(kind, code);
+    res.writeHead(204, { 'Cache-Control': 'no-store' });
+    return res.end();
   }
 
   // Trang gọi khi khách đổi lựa chọn. Có `trang=phong` thì chỉ xếp cho đúng phòng đó.
@@ -225,7 +259,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (!tripLimit(clientIp(req))) throw new HttpError(429, 'Bạn đổi chuyến quá nhiều lần. Hãy đợi vài phút.');
     const query = url.searchParams;
     const only = query.get('trang') === 'phong';
-    const rooms = only ? [store.publicRoom(query.get('phong'))] : store.publicRooms();
+    const rooms = only ? [publicHome(query.get('phong'))] : store.publicRooms();
     if (!rooms.every(Boolean)) throw new HttpError(404, 'Không tìm thấy phòng này.');
     if (!query.has('ngay')) query.set('ngay', '1');
     const trip = readTrip(query, { rooms, sights: store.sights() });
@@ -239,11 +273,12 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     });
   }
 
-  function showRoom(req, res, url, [, id, slug]) {
-    const room = store.publicRoom(id);
-    if (!room) return notFound(req, res);
-    if (`/phong/${id}/${slug}` !== room.url) {
-      res.writeHead(301, { Location: `${room.url}${url.search}`, 'Cache-Control': 'no-cache' });
+  function showRoom(req, res, url, id) {
+    const room = publicHome(id);
+    const link = room?.url ?? store.roomPathOf(id);
+    if (!link) return notFound(req, res);
+    if (url.pathname !== link) {
+      res.writeHead(room ? 301 : 302, { Location: `${link}${url.search}`, 'Cache-Control': 'no-cache' });
       return res.end();
     }
     const trip = readTrip(url.searchParams, { rooms: [room], sights: store.sights() });
@@ -303,7 +338,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   }
 
   function adminState() {
-    return { rooms: store.adminRooms(), sights: store.sights(), settings: store.settings(), contacts: store.contactCount() };
+    return { rooms: store.adminRooms(), sights: store.sights(), settings: store.settings(), contacts: store.contactCount(), newLeads: store.newLeads() };
   }
 
   async function adminApi(req, res, path) {
@@ -341,6 +376,19 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       case 'PUT cho-o/:id/gia': found(store.saveStayPrice(id, await readJson(req))); break;
       case 'PUT gia': extra.saved = store.saveStayPrices(await readJson(req, MAX_LIST)); break;
       case 'PUT lien-he': extra.saved = store.saveContacts(await readJson(req, MAX_LIST)); break;
+      case 'GET khach-hoi': break;
+      case 'POST khach-hoi': extra.id = store.addOwnLead(await readJson(req)); break;
+      case 'PUT khach-hoi/:id': found(store.updateLead(id, await readJson(req))); break;
+      case 'DELETE khach-hoi/:id': found(store.deleteLead(id)); break;
+      case 'PUT hop-tac/:id': found(store.saveDeal(id, (await readJson(req)).rate)); break;
+      case 'GET bao-tin': extra.pushKey = publicPushKey(store.pushKey()); extra.pushDevices = store.pushDevices().length; break;
+      case 'POST bao-tin': {
+        const { endpoint } = await readJson(req);
+        if (typeof endpoint !== 'string' || !isPushEndpoint(endpoint)) throw new HttpError(400, 'Trình duyệt này chưa gửi được thông báo.');
+        store.addPushDevice(endpoint);
+        break;
+      }
+      case 'POST bao-tin/:id': extra.sent = await notify(); break;
       case 'PUT cai-dat': store.saveSettings(await readJson(req)); break;
       case 'POST phong': extra.id = store.createRoom(await readJson(req)); break;
       case 'PUT phong/:id': found(store.updateRoom(id, await readJson(req))); break;
@@ -355,6 +403,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       case 'PUT diem/:id': store.moveSight(id, (await readJson(req)).place); break;
       default: throw new HttpError(404, 'Không có chức năng này.');
     }
+    if (['khach-hoi', 'hop-tac'].includes(kind)) Object.assign(extra, { leads: store.adminLeads(), report: store.report() });
     return sendJson(req, res, 200, { ...adminState(), ...extra });
   }
 
@@ -363,6 +412,8 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const path = url.pathname;
     if (path.startsWith('/api/quan-tri/')) return adminApi(req, res, path.slice('/api/quan-tri'.length));
     if (req.method === 'POST' && path.startsWith('/api/mo/')) return openMap(req, res, path.slice('/api/mo/'.length));
+    if (req.method === 'POST' && path === '/api/hoi-phong') return takeLead(req, res);
+    if (req.method === 'POST' && path === '/api/dem') return countInterest(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Phương thức không được hỗ trợ.');
     // Trang chủ là bản đồ. Đường dẫn cũ có chuyến đi, như /?diem=trang-an&ngay=1, vẫn mở trang xếp chuyến.
     const forTrip = ['ngay', 'diem', 'xep', 'gan'].some((key) => url.searchParams.has(key));
@@ -372,7 +423,9 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       return sendPlanner(req, res, homePage({ ...page(), rooms, sights, asked: ['ngay', 'diem', 'xep'].some((key) => url.searchParams.has(key)), trip: readTrip(url.searchParams, { rooms, sights }) }));
     }
     const room = /^\/phong\/([a-f0-9]{10})(?:\/([a-z0-9-]+))?$/.exec(path);
-    if (room) return showRoom(req, res, url, room);
+    if (room) return showRoom(req, res, url, room[1]);
+    const stay = /^\/cho-o\/(\d{1,6})(?:\/[a-z0-9-]+)?$/.exec(path);
+    if (stay && maps.free) return showRoom(req, res, url, stay[1]);
     if (path === '/api/chuyen-di') return sendTrip(req, res, url);
     if (path === '/api/duong-di') return sendRoute(req, res, url);
     if (path === '/api/cho-o' && maps.free) {
@@ -397,6 +450,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path === '/quan-tri') {
       // Nút "Lấy vị trí đang đứng" khi thêm phòng.
       allowLocation(res);
+      res.setHeader('Content-Security-Policy', ADMIN_CSP);
       return sendHtml(req, res, 200, adminPage({ version }));
     }
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
@@ -407,12 +461,12 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path.startsWith('/di-choi/')) {
       const sights = store.sights();
       const sight = sights.find((item) => path === `/di-choi/${item.id}`);
-      if (sight) return sendHtml(req, res, 200, sightPage({ ...page(), sight, sights, rooms: store.publicRooms() }));
+      if (sight) return sendHtml(req, res, 200, sightPage({ ...page(), sight, sights, rooms: store.publicRooms(), stays: maps.free ? store.publicStays() : [] }));
     }
     if (path === '/robots.txt') return send(req, res, 200, robotsTxt(publicUrl), { 'Content-Type': 'text/plain; charset=utf-8' });
     if (path === '/sitemap.xml' && publicUrl) {
       const paths = ['/', ...(maps.free ? [TRIP_PATH] : []), ...guidePages(store.sights()).map(([, link]) => link)];
-      return send(req, res, 200, sitemap({ publicUrl, paths, rooms: store.publicRooms() }), { 'Content-Type': 'application/xml' });
+      return send(req, res, 200, sitemap({ publicUrl, paths, rooms: [...store.publicRooms(), ...(maps.free ? store.partnerRooms() : [])] }), { 'Content-Type': 'application/xml' });
     }
     if (path === '/llms.txt' && publicUrl) {
       const pages = guidePages(store.sights());
@@ -436,7 +490,10 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       sendJson(req, res, status, { error: MESSAGES[status] ?? error.message });
     });
   });
-  server.on('close', () => store.close());
+  // Xoá thông tin khách cũ mỗi ngày.
+  store.eraseOld();
+  const cleaner = setInterval(() => store.eraseOld(), 24 * 60 * 60 * 1000).unref();
+  server.on('close', () => { clearInterval(cleaner); store.close(); });
   // Nén sẵn từng tệp, mỗi lượt một tệp để không chặn khách, thì khách đầu tiên không phải chờ máy chủ nén.
   function warmUp() {
     const waiting = [...files.values()].filter(({ pack }) => pack);
