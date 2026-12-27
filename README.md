@@ -76,6 +76,8 @@ Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và kh�
 
 - Mỗi chỗ ở có trang riêng `/cho-o/<mã>/<tên>`. Khung hỏi phòng ở đó cho khách để lại số Zalo và ngày đi, hoặc tự nhắn Zalo với tin soạn sẵn.
 - `/quan-tri`, mục **Khách hỏi**: danh sách khách, nút chép tin gửi khách và tin hỏi chủ nhà, tình trạng, tiền phòng, hoa hồng. Khách nhắn thẳng Zalo thì bấm **Ghi khách nhắn ngoài web** để doanh thu tính đủ.
+- Đoàn từ 8 người (`MIN_GROUP` trong `lib/khach-hoi.js`) gửi một yêu cầu ở trang `/doan`: ngày, số người, số phòng, giá mong muốn, việc cần thêm. Đơn của đoàn mới gửi đứng đầu mục **Khách hỏi**, đơn đi từ Chủ nhật đến thứ Năm có nhãn **Giữa tuần**. Bấm **Soạn tin gửi vài lựa chọn** để ghép tối đa ba chỗ kèm giá thành một tin Zalo. Tin hỏi chủ nhà không có tên, số và mức giá khách mong muốn.
+- Khung hỏi phòng nhắc khách rằng giữa tuần dễ có phòng hơn. Web không hứa giảm giá, vì chưa có chủ nhà nào xác nhận mức giảm.
 - **Bật thông báo trên máy này** để điện thoại báo khi có khách. iPhone cần thêm trang vào màn hình chính trước. Thông báo đi qua máy chủ của trình duyệt nhưng không mang nội dung nào của khách (`lib/bao-tin.js`).
 - Web đếm lượt xem và lượt bấm Zalo của từng chỗ theo ngày, không lưu IP hay cookie của khách. Mục **Nên gặp chủ nhà nào trước** xếp hạng theo số đó.
 - Chủ nhà đồng ý hợp tác thì nhập phần trăm hoa hồng. Chỗ đó đứng trước trong danh sách và trang của họ được đưa lên Google. Trang của chỗ chưa hợp tác có `noindex` và ghi rõ là web chỉ giới thiệu.

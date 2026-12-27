@@ -101,6 +101,8 @@ body.qt { background: #f3f6f4; }
 .kh-nhan { flex: none; align-self: start; padding: .1rem .7rem; border-radius: 999px; background: #e6ecea; font-size: .875rem; font-weight: 600; }
 .kh-moi .kh-nhan { background: #c8402b; color: #fff; }
 .kh-da-chot .kh-nhan { background: #cfe8dc; }
+.kh-loai { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
+.kh-loai span { padding: .15rem .7rem; border-radius: 999px; background: #fbe9b0; font-size: .9375rem; font-weight: 600; }
 .kh-luc { color: var(--xam); font-size: .9375rem; }
 .kh .nut-hang { gap: .6rem; margin: .8rem 0 .4rem; }
 .kh .phu, .kh .zalo { display: inline-grid; place-items: center; min-height: 2.75rem; padding: .4rem 1rem; border-radius: 999px; text-decoration: none; }

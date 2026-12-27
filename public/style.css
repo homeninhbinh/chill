@@ -750,6 +750,17 @@ button, input, textarea { font: inherit; color: inherit; }
 .hoi-xong { padding: .9rem 1rem; border-radius: 10px; background: var(--sang); font-weight: 600; }
 .hoi-xong:focus { outline: none; }
 .hoi-tin-san summary { padding: .4rem 0; font-size: .9375rem; cursor: pointer; text-decoration: underline; text-underline-offset: .25em; }
+.hoi-ngay-nao { padding: .6rem .85rem; border-radius: 10px; background: var(--sang); font-size: .9375rem; }
+.hoi-ngay-nao:empty, .hoi-ngay-nao[hidden] { display: none; }
+.bai-doan > :last-child { max-width: 65ch; }
+.hoi-ca-hang { grid-column: 1 / -1; }
+.bai-doan p + p, .bai-doan ul + p { margin-top: 1rem; }
+.bai-doan .hoi-tin p { margin-top: 0; }
+.bai-doan > :last-child ul { padding-left: 1.2rem; list-style: disc; }
+@media (max-width: 72rem) { .dau-doan { display: none; } }
+.bai-doan p + h2 { margin-top: 2.5rem; }
+.bai-doan li { margin-bottom: .5rem; }
+.bd-doan a { display: block; margin: .6rem 0; padding: .7rem .9rem; border-radius: 10px; background: #fbe9b0; color: inherit; text-decoration: none; }
 .hoi-giup { margin-top: .9rem; padding: .8rem 1rem; border-radius: 10px; background: var(--sang); }
 .gan-them { margin-top: 1.8rem; }
 .gan-chuyen .gan-gia { display: block; color: inherit; font-weight: 600; }

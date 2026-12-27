@@ -12,7 +12,7 @@ function stayText(lead) {
   return [
     lead.arrive && (lead.leave ? `${shortDay(lead.arrive)} đến ${shortDay(lead.leave)}, ${nights} đêm` : `đến ngày ${shortDay(lead.arrive)}`),
     !lead.arrive && lead.leave && `về ngày ${shortDay(lead.leave)}`,
-    lead.guests && `${lead.guests} khách`, lead.type, lead.hour && `tới lúc ${lead.hour}:00`,
+    lead.guests && `${lead.guests} khách`, lead.rooms && `${lead.rooms} phòng`, lead.type, lead.hour && `tới lúc ${lead.hour}:00`,
   ].filter(Boolean).join(', ');
 }
 
@@ -23,10 +23,19 @@ const toGuest = (lead, siteName) => [
   lead.arrive ? 'Mình đang hỏi phòng trống và giá, có là báo bạn ngay nhé.' : 'Bạn đi ngày nào và mấy người để mình hỏi phòng trống nhé?',
 ].join('\n');
 const toHost = (lead) => [
-  'Chào anh/chị, em có khách muốn hỏi phòng.',
+  `Chào anh/chị, em có ${lead.group ? 'đoàn khách' : 'khách'} muốn hỏi phòng.`,
   stayText(lead) && `Khách cần: ${stayText(lead)}.`,
+  lead.extras && `Khách cần thêm: ${lead.extras.toLowerCase()}.`,
   'Bên mình còn phòng không, và giá bao nhiêu một đêm ạ?',
+  (lead.group || lead.midweek) && `${[lead.group && 'Đoàn đông', lead.midweek && 'khách đi giữa tuần'].filter(Boolean).join(', ').replace(/^k/, 'K')}, bên mình để giá tốt được không ạ?`,
 ].filter(Boolean).join('\n');
+
+// Tin gửi khách vài lựa chọn, mỗi chỗ một đường dẫn để khách tự xem ảnh và vị trí.
+const toChoices = (lead, picks) => [
+  `Chào ${lead.name || 'bạn'}, mình tìm được ${picks.length > 1 ? `${picks.length} chỗ` : 'một chỗ'} cho ${lead.group ? 'đoàn mình' : 'bạn'}${stayText(lead) && ` (${stayText(lead)})`}:`,
+  ...picks.map(({ name, url, price }, i) => `\n${i + 1}. ${name}${price && `, ${price}`}\n${location.origin}${url}`),
+  '\nBạn thích chỗ nào thì báo mình giữ phòng nhé.',
+].join('\n');
 
 const zaloLink = (phone) => `https://zalo.me/${phone.replace(/^\+/, '')}`;
 // Chủ nhà có thể có nhiều số trong một ô, chỉ lấy số đầu.
@@ -39,7 +48,7 @@ export function createLeadsTab({ el, api, action, field, deleteButton, draw, say
   let adding = false;
   let failed = '';
 
-  const keep = (result) => { data = { leads: result.leads, report: result.report }; };
+  const keep = (result) => { data = { leads: result.leads, report: result.report, choices: result.choices }; };
   const load = async () => {
     try { keep(await api('GET', 'khach-hoi')); failed = ''; } catch (error) { failed = getState() ? error.message : ''; }
     draw();
@@ -50,6 +59,29 @@ export function createLeadsTab({ el, api, action, field, deleteButton, draw, say
     className, href: zaloLink(phone), target: '_blank', rel: 'noopener noreferrer',
     onclick: async () => { say(await copy(message) ? 'Đã chép tin. Vào ô chat Zalo rồi dán.' : 'Chưa chép được tin, bạn tự gõ giúp nhé.'); drawNotice(); },
   }, label);
+
+  // Chọn tối đa ba chỗ đã hỏi được phòng, web ghép thành một tin.
+  function choicesForm(lead) {
+    const rows = [1, 2, 3].map((n) => el('div', { className: 'hang' },
+      el('label', { className: 'o' }, el('span', {}, `Chỗ ${n}`),
+        el('select', { name: 'url' }, el('option', { value: '' }, 'Chưa chọn'), data.choices.map(({ name, url }) => el('option', { value: url }, name)))),
+      field('Giá báo khách', 'price', '', { maxLength: 100, placeholder: 'Ví dụ 600.000đ một phòng một đêm' })));
+    return el('details', {}, el('summary', {}, 'Soạn tin gửi vài lựa chọn'),
+      el('form', { onsubmit: async (event) => {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        const prices = values.getAll('price');
+        const picks = values.getAll('url').map((url, i) => ({ url, price: prices[i].trim(), name: data.choices.find((one) => one.url === url)?.name })).filter(({ url }) => url);
+        if (!picks.length) say('Bạn chọn ít nhất một chỗ nhé.', true);
+        else {
+          // Mở Zalo ngay trong lượt bấm, để trình duyệt không chặn.
+          const copied = copy(toChoices(lead, picks));
+          window.open(zaloLink(lead.phone), '_blank', 'noopener');
+          say(await copied ? 'Đã chép tin. Vào ô chat Zalo rồi dán.' : 'Chưa chép được tin, bạn tự gõ giúp nhé.');
+        }
+        drawNotice();
+      } }, rows, el('button', { className: 'nut' }, 'Chép tin và mở Zalo')));
+  }
 
   function leadCard(lead) {
     const suggest = (total) => (lead.rate && total ? Math.round(total * lead.rate / 100) : '');
@@ -71,14 +103,20 @@ export function createLeadsTab({ el, api, action, field, deleteButton, draw, say
       el('div', { className: 'kh-dau' },
         el('b', {}, lead.erased ? 'Đã xoá thông tin khách' : [lead.name, lead.phone].filter(Boolean).join(', ')),
         el('span', { className: 'kh-nhan' }, STATUSES[lead.status])),
+      (lead.group || lead.midweek) && el('p', { className: 'kh-loai' }, lead.group && el('span', {}, `Đoàn ${lead.guests} người`), lead.midweek && el('span', {}, 'Giữa tuần')),
       el('p', {}, lead.place ? el('a', { href: lead.place.url, target: '_blank' }, lead.place.name) : 'Nhờ tìm phòng giúp', lead.place && ` (${lead.place.home})`),
       stayText(lead) && el('p', {}, stayText(lead)),
+      (lead.budget || lead.party) && el('p', {}, [lead.party && `Đoàn: ${lead.party.toLowerCase()}`, lead.budget && `Giá mong muốn mỗi phòng một đêm: ${lead.budget}`].filter(Boolean).join('. ')),
       lead.extras && el('p', {}, el('b', {}, `Cần thêm: ${lead.extras}`)),
       el('p', { className: 'kh-luc' }, `Hỏi lúc ${whenAsked(lead.created_at)}`, lead.commission && `, hoa hồng ${money(lead.commission)}`),
       !lead.erased && el('div', { className: 'nut-hang' },
         zaloButton('Nhắn khách', lead.phone, toGuest(lead, getState().settings.siteName), 'zalo'),
         el('a', { className: 'phu', href: `tel:${lead.phone}` }, 'Gọi khách'),
-        hostPhone && zaloButton('Hỏi chủ nhà', hostPhone, toHost(lead), 'phu')),
+        hostPhone ? zaloButton('Hỏi chủ nhà', hostPhone, toHost(lead), 'phu') : el('button', { type: 'button', className: 'phu', onclick: async () => {
+          say(await copy(toHost(lead)) ? 'Đã chép tin, không có tên và số của khách. Dán gửi từng chủ nhà nhé.' : 'Chưa chép được tin, bạn tự gõ giúp nhé.');
+          drawNotice();
+        } }, 'Chép tin hỏi chủ nhà')),
+      !lead.erased && choicesForm(lead),
       el('details', {},
         el('summary', {}, 'Cập nhật, chốt khách'),
         lead.message && el('details', {}, el('summary', {}, 'Tin khách soạn'), el('p', { className: 'kh-tin' }, lead.message)),
@@ -98,7 +136,8 @@ export function createLeadsTab({ el, api, action, field, deleteButton, draw, say
       field('Mã Home khách hỏi', 'code', '', { type: 'number', min: 1, inputMode: 'numeric', hint: 'Ví dụ Home 217 thì gõ 217. Không rõ thì bỏ trống.' })),
     el('div', { className: 'hang' },
       field('Ngày đến', 'arrive', '', { type: 'date' }), field('Ngày về', 'leave', '', { type: 'date' }),
-      field('Số khách', 'guests', '', { type: 'number', min: 1, max: 100, inputMode: 'numeric' })),
+      field('Số khách', 'guests', '', { type: 'number', min: 1, max: 500, inputMode: 'numeric' }),
+      field('Số phòng', 'rooms', '', { type: 'number', min: 1, max: 200, inputMode: 'numeric' })),
     el('button', { className: 'nut' }, 'Ghi lại'));
     return form;
   }
@@ -171,7 +210,9 @@ export function createLeadsTab({ el, api, action, field, deleteButton, draw, say
     }
     const open = ({ status }) => status === 'moi' || status === 'dang-hoi';
     const groups = { 'can-lam': ['Cần làm', open], 'da-chot': ['Đã chốt', ({ status }) => status === 'da-chot'], 'khong-chot': ['Không chốt', ({ status }) => status === 'khong-chot'] };
-    const shown = data.leads.filter(groups[filter][1]);
+    // Đoàn mới hỏi thì đứng đầu, vì một đoàn bằng nhiều khách lẻ.
+    const urgent = (lead) => Number(lead.group && lead.status === 'moi');
+    const shown = data.leads.filter(groups[filter][1]).sort((a, b) => urgent(b) - urgent(a));
     return [
       el('div', { className: 'dau-muc' }, el('h1', {}, 'Khách hỏi'),
         el('div', { className: 'nut-hang' },

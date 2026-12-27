@@ -14,8 +14,8 @@ import { homeTableFile } from './lib/bang-home.js';
 import { isPushEndpoint, publicPushKey, pushAll } from './lib/bao-tin.js';
 import { InputError, openStore } from './lib/store.js';
 import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
-import { creditsPage, guidePage, guidePages, sightPage, staysPage, tripPage } from './lib/trang.js';
-import { STAYS_PATH, TRIP_PATH, adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
+import { creditsPage, groupPage, guidePage, guidePages, sightPage, staysPage, tripPage } from './lib/trang.js';
+import { GROUP_PATH, STAYS_PATH, TRIP_PATH, adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
 const MAX_IMAGE = 15 * 1024 * 1024;
@@ -403,7 +403,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       case 'PUT diem/:id': store.moveSight(id, (await readJson(req)).place); break;
       default: throw new HttpError(404, 'Không có chức năng này.');
     }
-    if (['khach-hoi', 'hop-tac'].includes(kind)) Object.assign(extra, { leads: store.adminLeads(), report: store.report() });
+    if (['khach-hoi', 'hop-tac'].includes(kind)) Object.assign(extra, { leads: store.adminLeads(), report: store.report(), choices: store.stayChoices() });
     return sendJson(req, res, 200, { ...adminState(), ...extra });
   }
 
@@ -455,6 +455,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     }
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
     if (path === STAYS_PATH) return sendHtml(req, res, 200, staysPage({ ...page(), sights: store.sights(), rooms: store.publicRooms(), stays: store.publicStays() }));
+    if (path === GROUP_PATH) return sendHtml(req, res, 200, groupPage({ ...page(), sights: store.sights() }));
     if (path === '/cam-nang') return sendHtml(req, res, 200, guidePage({ ...page(), sights: store.sights() }));
     if (path === '/nguon-anh') return sendHtml(req, res, 200, creditsPage({ ...page(), sights: store.sights() }));
     if (path === '/lich-trinh') return sendHtml(req, res, 200, tripPage({ ...page(), sights: store.sights() }));

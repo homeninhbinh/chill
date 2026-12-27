@@ -60,6 +60,7 @@ document.addEventListener('scroll', ({ target }) => {
 // Hỏi phòng: khách điền ngày và số khách, web ghép vào tin nhắn soạn sẵn, bấm nút là chép tin rồi mở Zalo.
 const zalo = import(`/zalo.js${new URL(document.currentScript.src).search}`);
 const askForm = () => document.querySelector('[data-hoi]');
+const extrasOf = (ask) => [...ask.querySelectorAll('[name="them"]:checked')].map(({ value }) => value);
 const DAY = 24 * 60 * 60 * 1000;
 const shortDate = (value) => { const [, month, day] = value.split('-'); return `${Number(day)}/${Number(month)}`; };
 let base = askForm()?.querySelector('[data-tin]').value ?? '';
@@ -67,10 +68,19 @@ let edited = false;
 // Câu báo đã gửi. Có câu này thì khung để lại số ẩn đi, kể cả khi khung được thay mới.
 let sent = '';
 
+// Số đêm thứ Sáu, thứ Bảy trong chuyến. Chỉ có ngày đến thì xét một đêm đó.
+const weekendNights = (from, nights) => Array.from({ length: Math.min(nights, 7) }, (_, i) => new Date(new Date(from).getTime() + i * DAY).getUTCDay()).filter((day) => day > 4).length;
+function dayHint(from, nights) {
+  if (!from) return '';
+  return weekendNights(from, nights || 1)
+    ? 'Đêm thứ Sáu, thứ Bảy thường kín phòng. Nếu đổi được, bạn đi từ Chủ nhật đến thứ Năm sẽ dễ có phòng hơn.'
+    : 'Bạn đi giữa tuần, thường dễ có phòng hơn cuối tuần, trừ dịp lễ Tết.';
+}
+
 function compose() {
   const ask = askForm();
   if (!ask) return;
-  const { loai, den, ve, khach, gio } = ask.elements;
+  const { loai, den, ve, khach, gio, phong, nganSach, nhom } = ask.elements;
   if (den.value) {
     const next = new Date(new Date(den.value).getTime() + DAY).toISOString().slice(0, 10);
     ve.min = next;
@@ -81,15 +91,27 @@ function compose() {
     den.value && `Ngày đến ${shortDate(den.value)}`,
     ve.value && `${den.value ? 'về' : 'Ngày về'} ${shortDate(ve.value)}`,
     khach.value && `${khach.value} khách`,
+    phong?.value && `${phong.value} phòng`,
   ].filter(Boolean).join(', ');
   const [low, high] = [ask.dataset.gia, ask.dataset.giaDen].map((one) => one && (nights * one).toLocaleString('vi-VN'));
-  ask.querySelector('[data-tam-tinh]').textContent = nights && low
+  const estimate = ask.querySelector('[data-tam-tinh]');
+  if (estimate) estimate.textContent = nights && low
     ? `Tạm tính một phòng ${nights} đêm: ${high ? `từ ${low}đ đến ${high}đ` : `${low}đ`}` : '';
+  ask.querySelector('[data-giua-tuan]').textContent = dayHint(den.value, nights);
+  const toGroup = ask.querySelector('[data-di-doan]');
+  if (toGroup) {
+    const link = toGroup.querySelector('a');
+    toGroup.hidden = !(khach.value >= Number(link.dataset.tu));
+    link.search = new URLSearchParams({ den: den.value, ve: ve.value, khach: khach.value });
+  }
+  const extras = extrasOf(ask);
   // Khách đã tự sửa tin thì giữ nguyên chữ của khách.
   if (edited) return;
   const [first, ...rest] = base.split('\n');
   ask.querySelector('[data-tin]').value = [first, loai?.value && `Loại phòng: ${loai.value}.`, facts && `${facts.charAt(0).toUpperCase()}${facts.slice(1)}.`,
-    gio.value && !base.includes(' tới nơi') && `Mình dự kiến tới lúc ${gio.value}:00.`, ...rest].filter(Boolean).join('\n');
+    gio.value && !base.includes(' tới nơi') && `Mình dự kiến tới lúc ${gio.value}:00.`,
+    nhom?.value && `Đoàn: ${nhom.value.toLowerCase()}.`, nganSach?.value && `Giá mong muốn mỗi phòng một đêm: ${nganSach.value}.`,
+    extras.length && `Cần thêm: ${extras.join(', ').toLowerCase()}.`, ...rest].filter(Boolean).join('\n');
 }
 
 function prepare(saved) {
@@ -125,7 +147,7 @@ document.addEventListener('submit', async (event) => {
   const ask = event.target.closest('[data-hoi]');
   if (!ask) return;
   event.preventDefault();
-  const { loai, den, ve, khach, gio, so, ten, web, dongY } = ask.elements;
+  const { loai, den, ve, khach, gio, so, ten, web, dongY, phong, nganSach, nhom } = ask.elements;
   const button = ask.querySelector('[data-de-so] button');
   const problem = ask.querySelector('[data-de-so-loi]');
   problem.textContent = '';
@@ -135,7 +157,7 @@ document.addEventListener('submit', async (event) => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         code: Number(ask.dataset.ma), phone: so.value, name: ten.value, arrive: den.value, leave: ve.value, guests: khach.value, hour: gio.value,
-        type: loai?.value ?? '', extras: [...ask.querySelectorAll('[name="them"]:checked')].map(({ value }) => value),
+        type: loai?.value ?? '', extras: extrasOf(ask), rooms: phong?.value ?? '', budget: nganSach?.value ?? '', party: nhom?.value ?? '',
         message: ask.querySelector('[data-tin]').value, agree: dongY.checked, web: web.value,
       }),
     });
@@ -172,7 +194,9 @@ document.addEventListener('chuyen-doi', ({ detail }) => {
   saved = { ...saved, gio: detail.arrive };
   prepare(saved);
 });
-prepare();
+// Trang cho đoàn nhận ngày và số khách đã điền ở khung hỏi phòng thường.
+if (askForm()?.matches('[data-doan]')) saved = Object.fromEntries(['den', 've', 'khach'].map((name) => [name, new URLSearchParams(location.search).get(name)]).filter(([, value]) => value));
+prepare(saved);
 if (document.querySelector('.chi-tiet') && askForm()) zalo.then(({ countInterest }) => countInterest('xem', askForm().dataset.ma));
 
 for (const frame of document.querySelectorAll('[data-khung]')) {

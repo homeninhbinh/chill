@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { isPushEndpoint } from '../lib/bao-tin.js';
-import { KEEP_DAYS, readPhone } from '../lib/khach-hoi.js';
+import { KEEP_DAYS, isMidweek, readPhone } from '../lib/khach-hoi.js';
 import { createApp } from '../server.js';
 
 const PASSWORD = 'mat-khau-thu-nghiem';
@@ -163,4 +163,31 @@ test('thông tin khách tự xoá sau hạn, số tiền vẫn giữ', () => {
   assert.equal(app.store.eraseOld(), 1);
   const old = app.store.adminLeads().find((lead) => lead.id === id);
   assert.deepEqual([old.phone, old.name, old.erased, old.commission], ['', '', true, 50000]);
+});
+
+test('đoàn gửi một yêu cầu, chủ web thấy là đoàn và có danh sách để gợi ý', async () => {
+  const page = await (await get('/doan')).text();
+  assert.match(page, /name="phong"/);
+  assert.match(page, /Đi giữa tuần/);
+  assert.match(await (await get('/sitemap.xml')).text(), /\/doan</);
+  const from = { 'X-Forwarded-For': '10.0.1.1' };
+  // Thứ Hai 4/1/2027 đến thứ Tư 6/1/2027.
+  const group = guest({ code: 0, phone: '0987654321', arrive: '2027-01-04', leave: '2027-01-06', guests: '25', rooms: '8', budget: 'Trên 1 triệu', party: 'Công ty', extras: ['Tiệc nướng', 'lạ'] });
+  assert.equal((await post('/api/hoi-phong', group, from)).status, 200);
+  assert.equal((await post('/api/hoi-phong', { ...group, phone: '0987654322', guests: '7', budget: 'lạ', party: 'lạ', rooms: '' }, from)).status, 200);
+  assert.equal((await post('/api/hoi-phong', { ...group, rooms: '-1' }, from)).status, 400);
+  const { leads, choices } = await admin('GET', 'khach-hoi');
+  const big = leads.find(({ phone }) => phone === '0987654321');
+  assert.deepEqual([big.group, big.midweek, big.rooms, big.budget, big.party, big.extras, big.place], [true, true, 8, 'Trên 1 triệu', 'Công ty', 'Tiệc nướng', null]);
+  const small = leads.find(({ phone }) => phone === '0987654322');
+  assert.deepEqual([small.group, small.budget, small.party, small.rooms], [false, '', '', null]);
+  assert.ok(choices.some(({ url }) => url.startsWith(`/cho-o/${ma}/`)));
+});
+
+test('giữa tuần là không ở đêm thứ Sáu, thứ Bảy', () => {
+  assert.equal(isMidweek('2027-01-03', '2027-01-08'), true, 'Chủ nhật tới thứ Sáu trả phòng');
+  assert.equal(isMidweek('2027-01-07', '2027-01-09'), false);
+  assert.equal(isMidweek('2027-01-08', ''), false);
+  assert.equal(isMidweek('2027-01-04', '2027-01-20'), false);
+  assert.equal(isMidweek('', ''), false);
 });
