@@ -256,7 +256,7 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
     L.tileLayer(file('anh/{z}/{x}/{y}.webp'), { bounds: corner(detail), minZoom: 12, maxNativeZoom: 14, maxZoom: 19 }),
   ]);
 
-  // Tên xã, thôn, và tên chỗ ở khi phóng gần. Tên nào chạm tên khác, chấm hay ghim thì không hiện.
+  // Tên xã, thôn khi phóng gần. Tên nào chạm tên khác hay ghim thì không hiện.
   const signs = view.createPane('ten');
   signs.style.zIndex = 450;
   signs.style.pointerEvents = 'none';
@@ -269,11 +269,11 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
   const painter = L.canvas({ padding: 0.3 });
   const data = {};
   const drawn = {};
-  const stays = { opacity: 1, visible: true, kind: null, names: true };
+  const stays = { opacity: 1, visible: true, kind: null };
   const shownStays = () => (stays.visible ? (data.cho_o?.features ?? []).filter(({ properties }) => !stays.kind || properties.loai === stays.kind) : []);
   const lines = (features, style) => features.map((item) => L.polyline(item.geometry.coordinates.map(latLng), { ...style(item.properties), renderer: painter, interactive: false }));
   const dot = (item, style) => L.circleMarker(latLng(item.geometry.coordinates), { color: '#ffffff', fillColor: '#c9552f', renderer: painter, interactive: false, ...style });
-  const dotSize = () => { const zoom = view.getZoom() - 1; return Math.min(9, 4.5 + Math.max(0, zoom - 9) * 0.75); };
+  const dotSize = () => { const zoom = view.getZoom() - 1; return Math.min(7, 3.5 + Math.max(0, zoom - 9) * 0.6); };
   const PAINT = {
     vung: (features) => features.map((item) => L.polygon(item.geometry.coordinates[0].map(latLng), { color: '#0b63e5', weight: 2, fillOpacity: 0.14, renderer: painter, interactive: false })),
     duong_di: (features) => [
@@ -283,10 +283,9 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
     ],
     chuyen: (features) => [...lines(features, () => ({ color: '#ffffff', weight: 9 })), ...lines(features, ({ mau }) => ({ color: mau, weight: 5.5 }))],
     cho_o: () => { const size = dotSize(); return shownStays().map((item) => dot(item, { radius: size, weight: size > 4 ? 2 : 1, opacity: stays.opacity, fillOpacity: stays.opacity })); },
-    cho_o_chon: (features) => features.map((item) => dot(item, { radius: 11, weight: 3, fillOpacity: 1 })),
   };
-  // Thứ tự vẽ: vùng, đường, chấm, chấm đang chọn.
-  const ORDER = ['vung', 'duong_di', 'chuyen', 'cho_o', 'cho_o_chon'];
+  // Thứ tự vẽ: vùng, đường, chấm.
+  const ORDER = ['vung', 'duong_di', 'chuyen', 'cho_o'];
   let waiting = false;
   function paint() {
     if (waiting) return;
@@ -307,10 +306,8 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
     const nearby = ({ geometry }) => seen.contains(latLng(geometry.coordinates));
     const spot = ({ geometry }) => view.latLngToLayerPoint(latLng(geometry.coordinates));
     const around = ({ x, y }, size) => [x - size, y - size, x + size, y + size];
-    const near = zoom >= 14 && stays.names && !satellite ? shownStays().filter(nearby) : [];
     const taken = [
-      ...sights.map((sight) => around(view.latLngToLayerPoint(sight), 20)),
-      ...near.map((item) => around(spot(item), 9)),
+      ...(data.giu_cho?.features ?? []).map((item) => around(spot(item), 20)),
     ];
     const signsNow = [];
     const place = (item, kind, sides) => {
@@ -331,7 +328,6 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
         return;
       }
     };
-    for (const item of near) place(item, 'cho', ['phai', 'trai']);
     for (const item of towns.filter(nearby)) {
       if (item.properties.r === 1 ? zoom < 15 : zoom >= 12.8) place(item, item.properties.r === 1 ? 'xa' : 'thon', ['giua']);
     }
@@ -344,6 +340,7 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
   const targets = new Set();
   const events = {
     moveend: (run) => view.on('moveend', run),
+    zoom: (run) => view.on('zoomend', run),
     dragstart: (run) => view.on('dragstart', run),
     click: (run) => view.on('click', ({ containerPoint }) => run({ point: containerPoint })),
     idle: (run) => (streets.isLoading() ? streets.once('load', run) : wait(50).then(run)),
@@ -371,7 +368,6 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
     project: (point) => view.latLngToContainerPoint(latLng(Array.isArray(point) ? point : [point.lng, point.lat])),
     setPaintProperty(layer, key, value) {
       if (layer === 'cho-o' && key === 'circle-opacity') stays.opacity = value;
-      if (layer === 'cho-o-ten') stays.names = value > 0;
       paint();
     },
     setLayoutProperty(layer, key, value) { if (layer === 'cho-o') stays.visible = value !== 'none'; paint(); },

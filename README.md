@@ -51,7 +51,7 @@ Danh sách lấy từ lớp địa điểm của [Overture Maps](https://overtur
 
 ## Bản đồ
 
-Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang `/chuyen-di` và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang chủ (cũng là `/ban-do`) là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Chỉ hiện các chỗ ở được chọn. Nhìn xa thì các chỗ gần nhau gộp thành cụm có ghi số. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
+Mặc định web dùng bản đồ miễn phí, không cần khoá và không cần thẻ. Trang `/chuyen-di` và trang phòng vẽ chuyến đi của khách và có nút **Bay thử chuyến đi**. Trang chủ (cũng là `/ban-do`) là bản đồ kín màn hình có ô tìm kiếm, nút lọc, và bảng thông tin kéo lên từ phía dưới trên điện thoại. Chỉ hiện các chỗ ở được chọn. Nhìn xa thì chỗ được quan tâm nhất có ảnh và tên, chỗ khác là chấm nhỏ hoặc chưa hiện, phóng gần thì hiện dần hết. Thứ tự tính theo lượt xem, bấm Zalo và để lại số trong 30 ngày; web còn ít lượt thì theo thứ tự trong `lib/nha-chon.json`. Bấm một phòng thì hiện ảnh, đường đi, số km và số phút tới từng điểm.
 
 Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên xã, điểm chơi và chỗ ở. Nút **Vệ tinh 3D** chuyển sang ảnh vệ tinh trên địa hình; dữ liệu của kiểu này chỉ tải khi khách bấm.
 
@@ -197,7 +197,7 @@ Mỗi chỗ có tối đa 50 ảnh, ảnh đầu là ảnh bìa. Thẻ trên b�
 
 ## Khách thấy gì
 
-- Khách chỉ thấy các chỗ ở được đánh dấu trong mục **Homestay trên web** của trang quản trị, và phải có ít nhất một ảnh. Lúc đầu là 50 chỗ trong `lib/nha-chon.json`, chọn theo số sao, số đánh giá và số ảnh. Tệp này chỉ dùng một lần khi tạo bảng `stay_picks`, sau đó sửa trong trang quản trị. Bỏ dấu chỉ ẩn, ảnh và giá vẫn giữ. Phòng tự đăng thì chỉ cần có ảnh.
+- Khách chỉ thấy các chỗ ở được đánh dấu trong mục **Homestay trên web** của trang quản trị, và phải có ít nhất một ảnh. Lúc đầu là 58 chỗ trong `lib/nha-chon.json`, chọn theo số sao, số đánh giá và số ảnh, xếp từ nổi bật nhất. Danh sách chỉ dùng một lần khi tạo bảng `stay_picks`, sau đó sửa trong trang quản trị; thứ tự thì bản đồ vẫn dùng. Bỏ dấu chỉ ẩn, ảnh và giá vẫn giữ. Phòng tự đăng thì chỉ cần có ảnh.
 - Tên, ảnh, khoảng giá và vị trí của các chỗ đang hiện đều công khai. Địa chỉ, điện thoại chủ nhà và ghi chú riêng thì không. Khách liên hệ qua Zalo của web.
 - Chỗ có `gan: true` trong `lib/cho-o.json` là chỗ có toạ độ chưa đáng tin: lệch hơn 100 m so với nguồn khác, trùng toạ độ với từ hai chỗ khác, hoặc rơi xuống nước. Chỗ đó hiện một chấm gần đúng (`roughPlace` trong `lib/geo.js`), kèm vòng tròn. Kiểm tra lại toạ độ rồi thì xoá `gan`.
 - `lib/cho-dat.bin.gz` đánh dấu nước, đất và nhà cửa, tạo bằng `scripts/ban-do-nen/ve-cho-dat.py`.

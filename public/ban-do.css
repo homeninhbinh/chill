@@ -149,10 +149,6 @@
   .bd-tha, .bd-khung .bd-lop, .bd-khung .leaflet-bottom, .bd-khung [class*='maplibregl-ctrl-bottom'] { transition: none; }
 }
 
-/* Cụm chỗ ở khi nhìn xa */
-.bd-cum { z-index: 12; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #b4512f; box-shadow: 0 1px 5px rgb(12 51 47 / .35); color: #fff; font: 600 .8125rem/1 'Be Vietnam Pro', sans-serif; cursor: pointer; }
-.bd-cum-to { width: 2.75rem; height: 2.75rem; font-size: .9375rem; }
-.bd-cum:hover { background: #963f21; }
 
 /* Bộ ảnh của chỗ ở */
 /* Nút nằm trên góc ảnh đầu, đứng yên khi khách vuốt dãy ảnh. */
@@ -184,3 +180,15 @@
 .ba-lui { left: 1rem; }
 .ba-toi { right: 1rem; }
 @media (hover: hover) { .ba-nut { display: block; } }
+
+/* Điện thoại: chỗ chơi thành hàng nút nhỏ để thấy nhiều nhà hơn, và nút về bản đồ nằm trong tầm ngón cái */
+.bd-ve-ban-do { display: none; }
+@media (max-width: 45.99rem) {
+  .bd-diem-ngang { gap: .5rem; margin-top: .7rem; }
+  .bd-diem-ngang li { flex: none; }
+  .bd-diem-ngang a { display: flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: 0 .9rem 0 .3rem; border-radius: 999px; background: #eef3f1; font-size: .875rem; }
+  .bd-diem-ngang img { width: 2.15rem; height: 2.15rem; margin: 0; border-radius: 50%; }
+  [data-nac='giua'] .bd-goi, [data-nac='cao'] .bd-goi { display: none; }
+  .bd-tam[data-nac='cao'] .bd-ve-ban-do { position: absolute; left: 50%; bottom: 1rem; display: flex; align-items: center; gap: .4rem; min-height: 2.9rem; padding: 0 1.25rem; transform: translateX(-50%); border: 0; border-radius: 999px; background: var(--nuoc); box-shadow: 0 3px 12px rgb(12 51 47 / .35); color: #fff; font: 600 .9375rem/1 'Be Vietnam Pro', sans-serif; cursor: pointer; }
+  .bd-tam[data-nac='cao'] .bd-trong { padding-bottom: 5rem; }
+}

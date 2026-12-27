@@ -127,6 +127,15 @@ test('đếm lượt quan tâm, chốt khách và tính hoa hồng trong tháng'
   assert.equal((await admin('PUT', 'khach-hoi/khong-co', { status: 'moi' })).status, 404);
 });
 
+test('chỗ được khách quan tâm hơn thì lên trước trên bản đồ', async () => {
+  const ranked = () => app.store.publicStays().sort((a, b) => a.hang - b.hang);
+  const before = ranked();
+  assert.deepEqual(before.map(({ hang }) => hang), before.map((_, i) => i + 1), 'mỗi chỗ một hạng, không lộ số lượt');
+  const last = before.at(-1);
+  for (let i = 0; i < 20; i += 1) app.store.countInterest('zalo', last.ma);
+  assert.equal(ranked()[0].ma, last.ma);
+});
+
 test('trang riêng của chỗ ở: chỉ lên Google khi chủ nhà đã hợp tác', async () => {
   const { headers } = await get(`/cho-o/${ma}?diem=tam-coc`);
   const path = headers.get('location');

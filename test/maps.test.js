@@ -187,7 +187,7 @@ test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá, ảnh 
   for (const stay of shown) {
     const real = STAYS.find((item) => item.ma === listed.get(stay.ma));
     codes.set(real.ma, stay.ma);
-    assert.deepEqual(Object.keys(stay), ['ma', 'ten', 'loai', 'khu', 'lat', 'lng', 'radius', 'gia', 'giaDen', 'nguonGia', 'bia']);
+    assert.deepEqual(Object.keys(stay), ['ma', 'ten', 'loai', 'khu', 'lat', 'lng', 'radius', 'gia', 'giaDen', 'nguonGia', 'bia', 'hang']);
     assert.equal(stay.ten, real.ten);
     if (real.gan) assert.ok(stay.radius >= 100 && distanceKm(stay, real) * 1000 < stay.radius + 1, 'chưa chắc vị trí thì có vòng tròn');
     else assert.deepEqual([stay.lat, stay.lng, stay.radius], [real.lat, real.lng, 0]);
