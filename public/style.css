@@ -723,7 +723,6 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* Điện thoại: phòng xếp thành dải vuốt ngang, bỏ những phần đã có ở thanh dưới */
 @media (max-width: 45.99rem) {
-  .co-tab .tranh-dau > img { aspect-ratio: 21 / 9; }
   .xem-them, .ngay-ta, .thuoc p, .thuoc-phong { display: none; }
   .ds-phong:has(> :nth-child(2)) { display: flex; gap: .9rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: var(--le); scrollbar-width: none; padding-bottom: 1.5rem; }
   .ds-phong:has(> :nth-child(2)) > .phong { flex: 0 0 82%; scroll-snap-align: start; animation: none; }
