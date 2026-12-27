@@ -64,6 +64,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const shortDate = (value) => { const [, month, day] = value.split('-'); return `${Number(day)}/${Number(month)}`; };
 let base = askForm()?.querySelector('[data-tin]').value ?? '';
 let edited = false;
+// Câu báo đã gửi. Có câu này thì khung để lại số ẩn đi, kể cả khi khung được thay mới.
+let sent = '';
 
 function compose() {
   const ask = askForm();
@@ -98,6 +100,11 @@ function prepare(saved) {
   for (const [name, value] of Object.entries(saved ?? {})) if (ask.elements[name]) ask.elements[name].value = value;
   // Chuyến mới có thể gợi ý Home khác, không có loại phòng đã chọn.
   if (ask.elements.loai?.selectedIndex === -1) ask.elements.loai.value = '';
+  // Khung để lại số cần JavaScript mới gửi được, nên chỉ hiện khi tới đây.
+  const leave = ask.querySelector('[data-de-so]');
+  leave.hidden = sent;
+  ask.querySelector('[data-de-so-xong]').hidden = !sent;
+  if (sent) ask.querySelector('[data-de-so-xong]').textContent = sent;
   compose();
 }
 
@@ -111,11 +118,44 @@ document.addEventListener('input', (event) => {
     compose();
     // Giờ đến cũng là một phần của lịch, chuyen-di.js sẽ xếp lại lịch theo giờ này.
     if (event.target === gio && !edited) document.dispatchEvent(new CustomEvent('gio-den', { detail: { hour: gio.value } }));
-    saved = { loai: loai?.value ?? '', den: den.value, ve: ve.value, khach: khach.value, gio: gio.value };
+    saved = { ...saved, so: ask.elements.so.value, ten: ask.elements.ten.value, loai: loai?.value ?? '', den: den.value, ve: ve.value, khach: khach.value, gio: gio.value };
   }
 });
-document.addEventListener('submit', (event) => { if (event.target.matches('[data-hoi]')) event.preventDefault(); });
+document.addEventListener('submit', async (event) => {
+  const ask = event.target.closest('[data-hoi]');
+  if (!ask) return;
+  event.preventDefault();
+  const { loai, den, ve, khach, gio, so, ten, web, dongY } = ask.elements;
+  const button = ask.querySelector('[data-de-so] button');
+  const problem = ask.querySelector('[data-de-so-loi]');
+  problem.textContent = '';
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/hoi-phong', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: Number(ask.dataset.ma), phone: so.value, name: ten.value, arrive: den.value, leave: ve.value, guests: khach.value, hour: gio.value,
+        type: loai?.value ?? '', extras: [...ask.querySelectorAll('[name="them"]:checked')].map(({ value }) => value),
+        message: ask.querySelector('[data-tin]').value, agree: dongY.checked, web: web.value,
+      }),
+    });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error);
+    sent = `Đã nhận. Mình hỏi phòng rồi nhắn Zalo số ${so.value.trim()} cho bạn. Cần gấp thì bấm nút Zalo bên dưới.`;
+    prepare(saved);
+    ask.querySelector('[data-de-so-xong]').focus();
+  } catch (error) {
+    // Lỗi mạng thì trình duyệt báo bằng tiếng Anh, nên thay bằng câu dễ hiểu.
+    problem.textContent = error instanceof TypeError || !error.message ? 'Chưa gửi được. Bạn thử lại hoặc bấm nút Zalo bên dưới nhé.' : error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 document.addEventListener('click', async (event) => {
+  if (event.target.closest('a[href^="https://zalo.me/"]')) {
+    const { countInterest, sendToZalo } = await zalo;
+    if (!event.target.closest('[data-gui]')) sendToZalo(event);
+    countInterest('zalo', askForm()?.dataset.ma);
+  }
   if (!event.target.closest('[data-gui]')) return;
   const ask = askForm();
   const { copy } = await zalo;
@@ -133,6 +173,7 @@ document.addEventListener('chuyen-doi', ({ detail }) => {
   prepare(saved);
 });
 prepare();
+if (document.querySelector('.chi-tiet') && askForm()) zalo.then(({ countInterest }) => countInterest('xem', askForm().dataset.ma));
 
 for (const frame of document.querySelectorAll('[data-khung]')) {
   const link = frame.querySelector('[data-mo]');

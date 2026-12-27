@@ -72,6 +72,15 @@ Cũng ở đó có nút **Tải bảng Home về Excel**: mọi mã kèm tên, v
 
 Mã nằm trong bảng `codes` của cơ sở dữ liệu, không đổi và không cấp lại cho chỗ khác. Mã của các chỗ trong `lib/cho-o.json` được xếp ngẫu nhiên và khác với `ma` trong tệp, vì tệp này công khai trên GitHub. Chỗ nào được đăng thành phòng thì giữ nguyên mã. Mất cơ sở dữ liệu là mất mã, nên hãy sao lưu.
 
+### Khách hỏi và hoa hồng
+
+- Mỗi chỗ ở có trang riêng `/cho-o/<mã>/<tên>`. Khung hỏi phòng ở đó cho khách để lại số Zalo và ngày đi, hoặc tự nhắn Zalo với tin soạn sẵn.
+- `/quan-tri`, mục **Khách hỏi**: danh sách khách, nút chép tin gửi khách và tin hỏi chủ nhà, tình trạng, tiền phòng, hoa hồng. Khách nhắn thẳng Zalo thì bấm **Ghi khách nhắn ngoài web** để doanh thu tính đủ.
+- **Bật thông báo trên máy này** để điện thoại báo khi có khách. iPhone cần thêm trang vào màn hình chính trước. Thông báo đi qua máy chủ của trình duyệt nhưng không mang nội dung nào của khách (`lib/bao-tin.js`).
+- Web đếm lượt xem và lượt bấm Zalo của từng chỗ theo ngày, không lưu IP hay cookie của khách. Mục **Nên gặp chủ nhà nào trước** xếp hạng theo số đó.
+- Chủ nhà đồng ý hợp tác thì nhập phần trăm hoa hồng. Chỗ đó đứng trước trong danh sách và trang của họ được đưa lên Google. Trang của chỗ chưa hợp tác có `noindex` và ghi rõ là web chỉ giới thiệu.
+- Tên, số điện thoại, tin nhắn và ghi chú của khách tự xoá sau 180 ngày kể từ lần sửa cuối (`KEEP_DAYS` trong `lib/khach-hoi.js`). Bản sao lưu vẫn còn các dữ liệu này, nên hãy xoá bản sao lưu cũ. Khách nhắn xin xoá thì bấm **Xoá khách này**.
+
 ### Khoảng giá của các chỗ chưa đăng thành phòng
 
 Bảng `stay_prices` giữ giá của các chỗ trong `lib/cho-o.json`. Nhập từng chỗ ở ô tra, hoặc bấm **Mở tệp giá** và chọn tệp JSON dạng `[{ name, lat, lng, price, priceMax, source }]`, khớp theo tên và toạ độ. Dòng có `source` là giá tham khảo: web làm tròn, ghi chữ "khoảng" và ghi nguồn. Giá tự nhập không bị tệp ghi đè. Không đưa tệp giá lên kho mã.
@@ -209,6 +218,7 @@ Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và to�
 | `lib/seo.js` | Dữ liệu có cấu trúc, sitemap, robots, llms.txt |
 | `lib/trang.js` | Trang đi chơi, lịch trình, cẩm nang |
 | `lib/google.js` | Hạn mức, CSP trang bản đồ, gọi Routes API |
+| `lib/khach-hoi.js`, `lib/bao-tin.js` | Khách hỏi phòng, lượt quan tâm, hoa hồng và thông báo |
 | `lib/auth.js` | Đăng nhập, giới hạn số lần thử |
 | `Caddyfile` | HTTPS cho tên miền |
 | `public/` | Giao diện khách và trang quản trị |

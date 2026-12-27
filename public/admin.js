@@ -1,10 +1,13 @@
 // Trang quản trị. Mọi chữ lấy từ dữ liệu đều đưa vào bằng textContent, không ghép HTML.
 
+// Kèm số bản, để sửa web xong thì trình duyệt tải tệp mới.
+const { createLeadsTab } = await import(`./admin-khach.js${new URL(import.meta.url).search}`);
+
 const app = document.createElement('main');
 document.body.append(app);
 
 let state = null;
-let view = { tab: 'phong', roomId: null };
+let view = { tab: 'khach', roomId: null };
 let notice = null;
 
 function el(tag, props = {}, ...children) {
@@ -637,6 +640,8 @@ function settingsTab() {
   ];
 }
 
+const leadsTab = createLeadsTab({ el, api, action, field, deleteButton, draw, say, drawNotice, getState: () => state });
+
 function loginView() {
   return el('section', { className: 'dang-nhap' },
     el('h1', {}, 'Quản trị phòng'),
@@ -663,10 +668,10 @@ function draw() {
   if (!state) {
     app.replaceChildren(loginView());
   } else {
-    const tabs = { phong: ['Phòng', roomsTab], 'tren-web': ['Homestay trên web', picksTab], 'chon-cho': ['Chỗ ở khác', placesTab], diem: ['Điểm du lịch', sightsTab], 'cai-dat': ['Cài đặt', settingsTab] };
+    const tabs = { khach: ['Khách hỏi', leadsTab], phong: ['Phòng', roomsTab], 'tren-web': ['Homestay trên web', picksTab], 'chon-cho': ['Chỗ ở khác', placesTab], diem: ['Điểm du lịch', sightsTab], 'cai-dat': ['Cài đặt', settingsTab] };
     app.replaceChildren(
       el('nav', {},
-        Object.entries(tabs).map(([id, [label]]) => el('button', { type: 'button', 'aria-current': view.tab === id && 'page', onclick: () => go({ tab: id, roomId: null }) }, label)),
+        Object.entries(tabs).map(([id, [label]]) => el('button', { type: 'button', 'aria-current': view.tab === id && 'page', onclick: () => go({ tab: id, roomId: null }) }, label, id === 'khach' && state.newLeads > 0 && el('span', { className: 'dem-moi' }, String(state.newLeads)))),
         el('a', { href: '/', target: '_blank' }, 'Xem web'),
         el('button', { type: 'button', onclick: action(async () => { await api('POST', 'dang-xuat'); state = null; }) }, 'Đăng xuất')),
       el('div', { id: 'bao', role: 'status' }),

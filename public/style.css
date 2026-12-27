@@ -729,3 +729,28 @@ button, input, textarea { font: inherit; color: inherit; }
   .ds-phong:has(> :nth-child(2)) > .phong { flex: 0 0 82%; scroll-snap-align: start; animation: none; }
   .vi-tri-dau p { margin-top: .5rem; }
 }
+
+/* Khách để lại số Zalo để được nhắn lại */
+.hoi-de-so { display: grid; gap: .8rem; }
+.hoi-de-so[hidden], .hoi-xong[hidden] { display: none; }
+.hoi-de-so > label:not(.hoi-dong-y) { font-size: .9375rem; font-weight: 600; }
+.hoi-de-so input:not([type='checkbox']) { display: block; width: 100%; min-height: 2.9rem; margin-top: .25rem; padding: .55rem .6rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; font-size: 1rem; font-weight: 400; }
+.hoi-de-so fieldset { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; border: 0; }
+.hoi-de-so legend { margin-bottom: .35rem; padding: 0; font-size: .9375rem; font-weight: 600; }
+.hoi-de-so fieldset label { position: relative; cursor: pointer; }
+.hoi-de-so fieldset input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.hoi-de-so fieldset span { display: block; padding: .5rem .85rem; border: 1px solid #8fa59f; border-radius: 999px; font-size: .9375rem; }
+.hoi-de-so fieldset :checked + span { border-color: var(--nuoc); background: #ffe58a; font-weight: 600; }
+.hoi-de-so fieldset :focus-visible + span { outline: 3px solid var(--ngoc); outline-offset: 2px; }
+.hoi-dong-y { display: flex; gap: .6rem; align-items: start; font-size: .875rem; line-height: 1.45; cursor: pointer; }
+.hoi-dong-y input { flex: none; width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--ngoc); }
+.hoi-loi { color: #a3260f; font-weight: 600; }
+.hoi-loi:empty { display: none; }
+.hoi-hoac { text-align: center; color: var(--xam); font-size: .875rem; }
+.hoi-xong { padding: .9rem 1rem; border-radius: 10px; background: var(--sang); font-weight: 600; }
+.hoi-xong:focus { outline: none; }
+.hoi-tin-san summary { padding: .4rem 0; font-size: .9375rem; cursor: pointer; text-decoration: underline; text-underline-offset: .25em; }
+.hoi-giup { margin-top: .9rem; padding: .8rem 1rem; border-radius: 10px; background: var(--sang); }
+.gan-them { margin-top: 1.8rem; }
+.gan-chuyen .gan-gia { display: block; color: inherit; font-weight: 600; }
+.gan-diem { padding: 0 var(--le) 3rem; }

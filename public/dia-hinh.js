@@ -2,7 +2,7 @@
 // Chỗ ở có `radius` lớn hơn 0 là chưa chắc vị trí: chấm chỉ gần đúng, chỗ thật nằm trong vòng tròn.
 
 const VERSION = new URL(import.meta.url).search;
-const [{ pin, ring }, { sendToZalo }, { dragSheet }, { leftGallery, openGallery }, {
+const [{ pin, ring }, { countInterest, sendToZalo }, { dragSheet }, { leftGallery, openGallery }, {
   BLUE, boundsOf, collection, feature, lngLat, look, names, openMap, reducedMotion, reliefButton, sayFailed, settled, showArea, small, stackLevels, tidy,
 }] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/bo-anh.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
 
@@ -225,10 +225,16 @@ function select(next, { focus = true, remember = true, zoom = 0 } = {}) {
     way.hidden = item.radius > 0;
     way.href = `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}`;
     showPhotos(item);
+    // Máy chủ tự đổi sang đường dẫn có tên chỗ ở.
+    const page = `/cho-o/${item.ma}`;
+    const form = node.querySelector('[data-hoi-cho]');
+    if (form) form.href = `${page}#hoi-phong`;
+    node.querySelector('[data-xem-cho]').href = page;
     const ask = node.querySelector('[data-tin]');
     if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${item.ten} (${homeName(item)}). Còn phòng trống không${item.gia && !item.nguonGia ? '' : ' và giá bao nhiêu'} ạ?`;
   }
   showSaved();
+  if ((kind === 'cho' || kind === 'phong') && before.item !== item) countInterest('xem', item.ma);
   if (kind === 'tat-ca') fillList();
   if (focus) node.querySelector('[tabindex="-1"]').focus({ preventScroll: true });
   // Nút quay lại của điện thoại sẽ đóng thẻ đang xem thay vì rời trang.
@@ -287,7 +293,7 @@ function inView() {
   const all = fitting();
   const center = filter.gan && bySight.get(filter.gan);
   if (center) return all.sort((a, b) => kmBetween(a.place, center) - kmBetween(b.place, center));
-  const order = ({ kind, item }) => (kind === 'phong' ? 0 : item.gia ? 1 : 2);
+  const order = ({ kind, item }) => (kind === 'phong' || item.doiTac ? 0 : item.gia ? 1 : 2);
   const { top = 0, bottom = 0 } = covered();
   const seen = !map || filter.luu ? all : all.filter(({ place }) => {
     const { x, y } = map.project(lngLat(place));
@@ -468,6 +474,7 @@ const roomById = (id) => data.rooms.find((room) => room.id === id);
 
 document.addEventListener('click', (event) => {
   sendToZalo(event);
+  if (event.target.closest('a[href^="https://zalo.me/"]')) countInterest('zalo', selected.item?.ma);
   const at = (name) => event.target.closest(`[data-${name}]`);
   const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey;
   if (plain && (at('chon') || at('bay'))) event.preventDefault();

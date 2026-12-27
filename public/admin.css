@@ -84,3 +84,38 @@ body.qt { background: #f3f6f4; }
 .ds-chon span { flex: 1; min-width: 0; }
 .ds-chon b { display: block; font-weight: 600; }
 .ds-chon input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--ngoc); }
+
+/* Khách hỏi */
+.dem-moi { display: inline-block; min-width: 1.5rem; margin-left: .4rem; padding: 0 .4rem; border-radius: 999px; background: #c8402b; color: #fff; font-size: .875rem; font-weight: 600; text-align: center; }
+.kh-so { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; margin: 1rem 0; }
+.kh-so div { padding: .9rem 1rem; border-radius: 12px; background: #fff; }
+.kh-so dt { color: var(--xam); font-size: .9375rem; }
+.kh-so dd { margin: 0; font-size: 1.6rem; font-weight: 600; }
+.kh-so small { color: var(--xam); }
+.kh-bao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin: 1rem 0 1.5rem; padding: .9rem 1rem; border-radius: 12px; background: #fbe9b0; }
+.kh-bao p { flex: 1 1 18rem; }
+.kh-ds { display: grid; gap: .9rem; margin: 1rem 0 2.5rem; padding: 0; list-style: none; }
+.kh { padding: 1rem; border-radius: 12px; background: #fff; }
+.kh-dau { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.125rem; }
+.kh-dau b, .kh p b { font-weight: 600; }
+.kh-nhan { flex: none; align-self: start; padding: .1rem .7rem; border-radius: 999px; background: #e6ecea; font-size: .875rem; font-weight: 600; }
+.kh-moi .kh-nhan { background: #c8402b; color: #fff; }
+.kh-da-chot .kh-nhan { background: #cfe8dc; }
+.kh-luc { color: var(--xam); font-size: .9375rem; }
+.kh .nut-hang { gap: .6rem; margin: .8rem 0 .4rem; }
+.kh .phu, .kh .zalo { display: inline-grid; place-items: center; min-height: 2.75rem; padding: .4rem 1rem; border-radius: 999px; text-decoration: none; }
+.kh summary { padding: .6rem 0; cursor: pointer; font-weight: 600; }
+.kh details details summary { font-weight: 400; }
+.kh form { margin: .5rem 0 1rem; }
+.kh-tin { padding: .8rem 1rem; border-radius: 8px; background: #f3f6f4; white-space: pre-line; overflow-wrap: anywhere; }
+.kh-trong { margin: 1.2rem 0 2.5rem; }
+.kh-nha { margin: 1rem 0; padding: 0; list-style: none; }
+.kh-nha li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid #ccd8d3; }
+.kh-nha div { min-width: 0; }
+.kh-nha b, .kh-nha small, .kh-nha a { display: block; }
+.kh-nha b { font-weight: 600; }
+.kh-nha small { color: var(--xam); }
+.kh-nha form { display: flex; flex: none; align-items: end; gap: .5rem; margin: 0; }
+.kh-nha label { font-size: .875rem; }
+.kh-nha input { display: block; width: 5rem; min-height: 2.75rem; margin-top: .2rem; padding: .4rem .6rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; font-size: 1rem; }
+.kh-nha form > button { min-height: 2.75rem; }
