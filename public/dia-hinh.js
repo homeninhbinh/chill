@@ -190,6 +190,7 @@ const placeOf = ({ kind, item }) => (kind === 'phong' ? item.place : item);
 // Ảnh của chỗ ở chỉ tải khi khách mở thẻ. Thẻ có vài ảnh đầu, đủ cả bộ thì nằm trong bo-anh.js.
 const STRIP = 6;
 async function showPhotos(stay) {
+  const wanted = selected;
   const list = document.querySelector('[data-cho-anh]');
   const note = document.querySelector('[data-cho-ghi]');
   const more = document.querySelector('[data-xem-anh]');
@@ -198,7 +199,7 @@ async function showPhotos(stay) {
   note.textContent = `${stay.nguonGia ? `Giá tham khảo theo ${stay.nguonGia}, có thể khác theo ngày. ` : ''}${stay.soPhong ? `Số phòng theo ${stay.nguonPhong}. ` : ''}${stay.radius ? 'Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ' : ''}Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở và hỏi đường vào.`;
   const response = await fetch(`/api/cho-o/${stay.ma}/anh`).catch(() => null);
   const photos = response?.ok ? await response.json() : [];
-  if (selected.item !== stay) return;
+  if (selected !== wanted) return;
   list.hidden = !photos.length;
   list.scrollLeft = 0;
   more.hidden = photos.length <= STRIP;
@@ -300,7 +301,7 @@ let closing = false;
 function close() {
   if (closing || selected.kind === 'tat-ca') return;
   if (history.state?.the) { closing = true; history.back(); }
-  else select({ kind: 'tat-ca' }, { focus: false, back: Boolean(left) });
+  else select({ kind: 'tat-ca' }, { focus: false, back: Boolean(left?.view) });
 }
 
 function drawSelection() {
@@ -569,7 +570,7 @@ addEventListener('keydown', (event) => {
 });
 addEventListener('popstate', () => {
   closing = false;
-  if (!leftGallery() && selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false, back: Boolean(left) });
+  if (!leftGallery() && selected.kind !== 'tat-ca') select({ kind: 'tat-ca' }, { focus: false, remember: false, back: Boolean(left?.view) });
 });
 
 async function loadStays() {
@@ -588,9 +589,26 @@ function say(text) {
   setTimeout(() => note.remove(), 5000);
 }
 
+// Đường dẫn từ trang danh sách chỗ ở, hoặc từ tin nhắn: /ban-do?cho=12.
+let shared = data.stay;
+function openShared() {
+  if (!shared || selected.kind !== 'tat-ca') return;
+  const stay = stays.find(({ ma }) => ma === shared);
+  const posted = data.rooms.find(({ ma }) => ma === shared);
+  shared = null;
+  if (stay) select({ kind: 'cho', item: stay }, { focus: false, remember: false });
+  else if (posted) select({ kind: 'phong', item: posted }, { focus: false, remember: false });
+}
+
 async function open() {
   // Thiếu danh sách chỗ ở thì phòng và điểm du lịch vẫn hiện bình thường.
   const staysReady = loadStays().catch(console.error);
+  // Danh sách và nhà trong đường dẫn hiện ngay, không đợi bản đồ tải xong.
+  staysReady.then(() => {
+    document.querySelector('[data-loc="gia"]').hidden = ![...stays, ...data.rooms].some(({ gia }) => gia);
+    if (!map) openShared();
+    if (!map && selected.kind === 'tat-ca') fillList();
+  });
   const opened = await openMap({
     box, bounds: START, cooperative: window !== top, sights: data.sights,
     tiles: data.tiles, sources: { duong_di: empty(), cho_o: empty(), giu_cho: empty() }, lines, dots,
@@ -599,7 +617,6 @@ async function open() {
   const { GeolocateControl } = opened.library;
   Marker = opened.library.Marker;
   staysReady.then(() => {
-    document.querySelector('[data-loc="gia"]').hidden = ![...stays, ...data.rooms].some(({ gia }) => gia);
     drawStays();
     arrange();
     fillList();
@@ -649,19 +666,13 @@ async function open() {
   if (room) {
     select({ kind: 'phong', item: room }, { focus: false, remember: false });
   } else if (selected.kind !== 'tat-ca') {
-    // Khách đã chọn một chỗ trong lúc bản đồ còn đang tải.
-    select(selected, { focus: false, remember: false });
+    // Đã mở một chỗ trong lúc bản đồ còn đang tải, giờ vẽ thêm đường đi.
+    select({ ...selected }, { focus: false, remember: false });
   } else drawSelection();
   status.textContent = '';
   if (data.near && selected.kind === 'tat-ca') { await staysReady; showNear(data.near); }
-  // Đường dẫn từ trang danh sách chỗ ở, hoặc từ tin nhắn: /ban-do?cho=12.
-  if (data.stay && selected.kind === 'tat-ca') {
-    await staysReady;
-    const stay = stays.find(({ ma }) => ma === data.stay);
-    const posted = data.rooms.find(({ ma }) => ma === data.stay);
-    if (stay) select({ kind: 'cho', item: stay }, { focus: false, remember: false });
-    else if (posted) select({ kind: 'phong', item: posted }, { focus: false, remember: false });
-  }
+  await staysReady;
+  openShared();
   await settled(map);
   arrange();
 }
