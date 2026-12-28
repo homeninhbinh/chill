@@ -41,7 +41,7 @@ test('không dẫn khách qua lối mòn giữa đồng khi có đường khác'
   // Hai đầu của lối mòn nằm liền nhau trong đường vẽ nghĩa là đường đi qua nó.
   const near = ([lng, lat], end) => distanceKm({ lat, lng }, end) < 0.01;
   const ends = [{ lat: 20.2247, lng: 105.94614 }, { lat: 20.2225, lng: 105.94449 }];
-  assert.ok(!line.some((point, i) => i && near(line[i - 1], ends[0]) && near(point, ends[1])));
+  assert.ok(!line.some((point, i) => i && ends.some((end, k) => near(line[i - 1], end) && near(point, ends[1 - k]))));
 });
 
 test('đường vẽ liền mạch, đúng số km và tới sát điểm đến', () => {
