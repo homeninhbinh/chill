@@ -16,6 +16,21 @@ function stayText(lead) {
   ].filter(Boolean).join(', ');
 }
 
+const englishDay = (value) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+// Khách hỏi từ trang tiếng Anh thì tin soạn sẵn cũng bằng tiếng Anh.
+function toEnglishGuest(lead, siteName) {
+  const facts = [
+    lead.arrive && (lead.leave ? `${englishDay(lead.arrive)} to ${englishDay(lead.leave)}` : `arriving ${englishDay(lead.arrive)}`),
+    !lead.arrive && lead.leave && `leaving ${englishDay(lead.leave)}`,
+    lead.guests && (lead.guests === 1 ? '1 guest' : `${lead.guests} guests`), lead.type, lead.hour && `arriving at ${lead.hour}:00`,
+  ].filter(Boolean).join(', ');
+  return [
+    `Hello${lead.name ? ` ${lead.name}` : ''}, this is ${siteName}.`,
+    `I got your request about ${lead.place ? `a room at ${lead.place.name}` : 'a room in Ninh Binh'}${facts && ` (${facts})`}.`,
+    lead.arrive ? 'I am checking availability and price, and will write back as soon as I know.' : 'Which dates are you coming, and how many of you are there?',
+  ].join('\n');
+}
+
 // Tin gửi khách và tin hỏi chủ nhà. Tin hỏi chủ nhà không có tên và số của khách.
 const toGuest = (lead, siteName) => [
   `Chào ${lead.name || 'bạn'}, mình là ${siteName}.`,
@@ -28,6 +43,8 @@ const toHost = (lead) => [
   'Bên mình còn phòng không, và giá bao nhiêu một đêm ạ?',
 ].filter(Boolean).join('\n');
 
+// Khách từ trang tiếng Anh để lại số WhatsApp khi web đã bật WhatsApp. Ứng dụng này cho điền sẵn tin.
+const whatsAppLink = (phone, message) => `https://wa.me/${phone.replace(/^0/, '84').replace(/^\+/, '')}?text=${encodeURIComponent(message)}`;
 const zaloLink = (phone) => `https://zalo.me/${phone.replace(/^\+/, '')}`;
 // Chủ nhà có thể có nhiều số trong một ô, chỉ lấy số đầu.
 const firstPhone = (text) => text.split(/[,;/]/)[0].replace(/[^\d+]/g, '').replace(/^\+?84(?=\d{9}$)/, '0');
@@ -73,10 +90,13 @@ export function createLeadsTab({ el, api, action, field, deleteButton, draw, say
         el('span', { className: 'kh-nhan' }, STATUSES[lead.status])),
       el('p', {}, lead.place ? el('a', { href: lead.place.url, target: '_blank' }, lead.place.name) : 'Nhờ tìm phòng giúp', lead.place && ` (${lead.place.home})`),
       stayText(lead) && el('p', {}, stayText(lead)),
+      lead.lang === 'en' && !lead.erased && el('p', {}, el('b', {}, 'Khách dùng tiếng Anh, tin soạn sẵn cũng bằng tiếng Anh.')),
       lead.extras && el('p', {}, el('b', {}, `Cần thêm: ${lead.extras}`)),
       el('p', { className: 'kh-luc' }, `Hỏi lúc ${whenAsked(lead.created_at)}`, lead.commission && `, hoa hồng ${money(lead.commission)}`),
       !lead.erased && el('div', { className: 'nut-hang' },
-        zaloButton('Nhắn khách', lead.phone, toGuest(lead, getState().settings.siteName), 'zalo'),
+        lead.lang === 'en' && getState().settings.whatsapp
+          ? el('a', { className: 'zalo', href: whatsAppLink(lead.phone, toEnglishGuest(lead, getState().settings.siteName)), target: '_blank', rel: 'noopener noreferrer' }, 'Nhắn khách qua WhatsApp')
+          : zaloButton('Nhắn khách', lead.phone, (lead.lang === 'en' ? toEnglishGuest : toGuest)(lead, getState().settings.siteName), 'zalo'),
         el('a', { className: 'phu', href: `tel:${lead.phone}` }, 'Gọi khách'),
         hostPhone && zaloButton('Hỏi chủ nhà', hostPhone, toHost(lead), 'phu')),
       el('details', {},

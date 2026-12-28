@@ -135,6 +135,15 @@ Thêm một điểm chơi mới thì thêm một cảnh cùng mã vào `SCENES`,
 
 Logo là `public/icon.svg`, không có chữ nên đổi tên web không ảnh hưởng. `logo-180.png` dùng khi khách lưu web ra màn hình điện thoại, `logo-512.png` dùng cho Google. Đổi logo thì thay cả ba tệp.
 
+## Tiếng Việt và tiếng Anh
+
+Mỗi trang cho khách có hai địa chỉ: `/cam-nang` là tiếng Việt, `/en/cam-nang` là tiếng Anh. Khách đổi bằng nút **English** hoặc **Tiếng Việt** ở đầu trang, trên bản đồ là nút **EN** hoặc **VI** trong ô tìm. Trang quản trị chỉ có tiếng Việt.
+
+- Viết câu mới bằng tiếng Việt ngay trong mã, trong `` html`...` `` hoặc `` t`...` ``, rồi thêm câu đó và bản tiếng Anh vào `lib/tieng-anh.js` (máy chủ) hoặc `public/tieng-anh.js` (trình duyệt). Sửa câu tiếng Việt thì sửa cả ở đó. Thiếu bản dịch thì khách thấy câu tiếng Việt, và `test/tieng-anh.test.js` báo câu nào thiếu ở phần máy chủ. Phần trình duyệt ghi câu thiếu vào console.
+- Tên chỗ ở, loại phòng và mô tả bạn tự nhập thì giữ nguyên như đã nhập.
+- **Cài đặt** có ô **Lời giới thiệu bằng tiếng Anh** cho trang `/en/gioi-thieu`, và ô **Số WhatsApp cho khách nước ngoài**. Có số này thì bản tiếng Anh dùng WhatsApp thay cho Zalo. Để trống thì vẫn dùng Zalo.
+- Khách hỏi phòng từ trang tiếng Anh thì mục khách hỏi ghi rõ, và tin soạn sẵn để trả lời cũng bằng tiếng Anh.
+
 ## SEO và công cụ AI
 
 - `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`. Nơi miễn phí hoặc chưa rõ giá có nguồn riêng trong `sources`.
@@ -220,6 +229,7 @@ Kho GitHub này công khai, nên ai mở kho cũng đọc được tên và to�
 | `lib/store.js` | SQLite, tệp ảnh, dữ liệu cho khách xem |
 | `lib/images.js` | Kiểm tra ảnh và xoá thông tin ẩn |
 | `lib/views.js`, `lib/html.js` | HTML |
+| `lib/tieng.js`, `lib/tieng-anh.js`, `public/cau.js` | Bản tiếng Anh: ngôn ngữ của trang, bảng dịch, cách dịch |
 | `lib/seo.js` | Dữ liệu có cấu trúc, sitemap, robots, llms.txt |
 | `lib/trang.js` | Trang đi chơi, lịch trình, cẩm nang |
 | `lib/google.js` | Hạn mức, CSP trang bản đồ, gọi Routes API |

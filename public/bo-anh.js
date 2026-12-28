@@ -1,5 +1,7 @@
 // Bộ ảnh của một chỗ ở: lưới ảnh nhỏ, bấm vào thì xem từng ảnh lớn và vuốt qua lại.
 // Ảnh nhỏ chỉ tải khi cuộn tới, ảnh lớn chỉ tải ảnh đang xem và hai ảnh bên cạnh.
+const { t } = await import(`/tieng.js${new URL(import.meta.url).search}`);
+
 const make = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
@@ -28,8 +30,8 @@ export function openGallery({ title, photos, start = null }) {
   const count = make('p', { className: 'ba-dem' });
   const grid = make('ul', { className: 'ba-luoi' });
   const strip = make('ul', { className: 'ba-lon', tabIndex: 0 });
-  strip.setAttribute('aria-label', `Ảnh lớn của ${title}`);
-  const pictures = photos.map(({ small }, i) => make('img', { alt: `${title}, ảnh ${i + 1} trên ${photos.length}`, loading: 'lazy', decoding: 'async', src: `/anh/${small}` }));
+  strip.setAttribute('aria-label', t`Ảnh lớn của ${title}`);
+  const pictures = photos.map(({ small }, i) => make('img', { alt: t`${title}, ảnh ${i + 1} trên ${photos.length}`, loading: 'lazy', decoding: 'async', src: `/anh/${small}` }));
   strip.append(...pictures.map((picture) => make('li', {}, picture)));
   let at = 0;
 
@@ -46,12 +48,12 @@ export function openGallery({ title, photos, start = null }) {
     for (const near of [i, i + 1, i - 1]) sharpen(near);
   };
   const move = (i, behavior = 'instant') => strip.scrollTo({ left: Math.max(0, Math.min(photos.length - 1, i)) * strip.clientWidth, behavior });
-  const all = button('ba-chu', 'Tất cả ảnh', () => showGrid(), 'Tất cả ảnh');
-  const [previous, next] = [['ba-lui', 'Ảnh trước', -1], ['ba-toi', 'Ảnh sau', 1]].map(([className, label, step]) => button(`ba-nut ${className}`, label, () => move(at + step)));
+  const all = button('ba-chu', t`Tất cả ảnh`, () => showGrid(), t`Tất cả ảnh`);
+  const [previous, next] = [['ba-lui', t`Ảnh trước`, -1], ['ba-toi', t`Ảnh sau`, 1]].map(([className, label, step]) => button(`ba-nut ${className}`, label, () => move(at + step)));
   const showGrid = () => {
     for (const node of [strip, all, previous, next]) node.hidden = true;
     grid.hidden = false;
-    count.textContent = `${photos.length} ảnh`;
+    count.textContent = t`${photos.length} ảnh`;
     grid.children[at].firstChild.focus();
   };
   const showLarge = (i) => {
@@ -66,15 +68,15 @@ export function openGallery({ title, photos, start = null }) {
     if (!strip.hidden && i !== at) show(i);
   }, { passive: true });
   grid.append(...photos.map(({ small }, i) => {
-    const open = button('', `Xem ảnh ${i + 1}`, () => showLarge(i));
+    const open = button('', t`Xem ảnh ${i + 1}`, () => showLarge(i));
     open.append(make('img', { src: `/anh/${small}`, alt: '', loading: 'lazy', decoding: 'async', width: 320, height: 240 }));
     return make('li', {}, open);
   }));
 
   const box = make('dialog', { className: 'ba' },
-    make('div', { className: 'ba-dau' }, make('div', {}, make('h2', { textContent: title }), count), all, button('ba-dong', 'Đóng ảnh', () => box.close())),
+    make('div', { className: 'ba-dau' }, make('div', {}, make('h2', { textContent: title }), count), all, button('ba-dong', t`Đóng ảnh`, () => box.close())),
     grid, strip, previous, next);
-  box.setAttribute('aria-label', `Ảnh ${title}`);
+  box.setAttribute('aria-label', t`Ảnh ${title}`);
   box.addEventListener('keydown', (event) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!step || strip.hidden) return;

@@ -63,6 +63,8 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .zalo { background: var(--zalo); color: #fff; }
 .zalo:hover { background: #0054cf; }
+.whatsapp { background: #0b7a43; }
+.whatsapp:hover { background: #075e33; }
 .nut { background: var(--nuoc); color: #fff; }
 .nut:hover { background: var(--ngoc); }
 .nut-trang { background: #fff; color: var(--nuoc); }
@@ -115,6 +117,8 @@ button, input, textarea { font: inherit; color: inherit; }
   .dau-lk, .dau .zalo { display: none; }
 }
 .dau .zalo { padding: .5rem 1rem; white-space: nowrap; }
+/* Nút đổi tiếng Việt, tiếng Anh, có ở mọi cỡ màn hình */
+.doi-ngu { display: grid; place-items: center; flex: none; min-height: 2.75rem; padding: 0 .9rem; border-radius: 999px; background: var(--sang); font-weight: 600; text-decoration: none; white-space: nowrap; }
 
 /* Đầu trang nội dung */
 .hoi { padding: clamp(1.5rem, 5vw, 4rem) var(--le) clamp(1.75rem, 4vw, 3rem); }

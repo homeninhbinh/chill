@@ -1,6 +1,8 @@
 // Bảng thông tin kéo được bằng tay trên điện thoại, có ba nấc: thấp, giữa, cao.
 // Màn hình rộng thì bảng là một cột đứng yên và các hàm ở đây không đổi gì.
 
+const { t } = await import(`/tieng.js${new URL(import.meta.url).search}`);
+
 const PEEK = 118;
 const narrow = matchMedia('(max-width: 45.99rem)');
 
@@ -27,7 +29,7 @@ export function dragSheet({ sheet, body, handle, onMove }) {
     body.style.overflowY = next === 'cao' ? 'auto' : 'hidden';
     if (next !== 'cao') body.scrollTop = 0;
     handle.setAttribute('aria-expanded', String(next !== 'thap'));
-    handle.setAttribute('aria-label', next === 'cao' ? 'Thu bảng thông tin xuống' : 'Kéo bảng thông tin lên');
+    handle.setAttribute('aria-label', next === 'cao' ? t`Thu bảng thông tin xuống` : t`Kéo bảng thông tin lên`);
     place(tops()[next]);
     onMove?.(visible());
   }

@@ -52,6 +52,7 @@
 .bd-o-tim:focus-within { outline: 2px solid var(--ngoc); }
 .bd-o-tim img { flex: none; border-radius: 9px; }
 .bd-o-tim button, .bd-dong { display: grid; place-items: center; flex: none; width: 2.9rem; height: 2.9rem; padding: 0; border: 0; background: none; color: var(--xam); cursor: pointer; }
+.bd-o-tim .doi-ngu { position: relative; display: grid; place-items: center; flex: none; height: 2.9rem; padding: 0 1rem; border-left: 1px solid #dfe8e2; color: var(--nuoc); font-weight: 600; text-decoration: none; }
 .bd-o-tim button[hidden] { display: none; }
 .bd-o-tim input { flex: 1; min-width: 0; height: 2.9rem; padding: 0 1rem 0 0; border: 0; outline: 0; background: none; font-size: 1rem; text-overflow: ellipsis; }
 .bd-o-tim input::-webkit-search-cancel-button { display: none; }

@@ -49,7 +49,7 @@ const sitemapPaths = async () => [...(await text('/sitemap.xml')).matchAll(/<loc
 
 test('mọi trang trong sitemap mở được, có tiêu đề, mô tả riêng và canonical đúng', async () => {
   const paths = await sitemapPaths();
-  assert.equal(paths.length, 33);
+  assert.equal(paths.length, 66, '33 trang tiếng Việt và 33 trang tiếng Anh');
   const titles = new Set();
   for (const path of paths) {
     const response = await fetch(base + path, { redirect: 'manual' });

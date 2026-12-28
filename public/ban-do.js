@@ -1,6 +1,6 @@
 // Bản đồ Google. Dữ liệu trong trang không có địa chỉ và ghi chú riêng của phòng.
 
-const { pin, ring } = await import(`/ghim.js${new URL(import.meta.url).search}`);
+const [{ pin, ring }, { english, local, locale, t }] = await Promise.all(['/ghim.js', '/tieng.js'].map((path) => import(path + new URL(import.meta.url).search)));
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
 const box = document.getElementById('ban-do');
 const status = document.getElementById('bd-bao');
@@ -10,20 +10,20 @@ const margin = innerWidth < 736 ? { top: 64, right: 32, bottom: 24, left: 32 } :
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let failed = false;
-function fail(text = 'Chưa mở được bản đồ lúc này.') {
+function fail(text = t`Chưa mở được bản đồ lúc này.`) {
   failed = true;
-  status.textContent = `${text} Bạn vẫn xem được thông tin phòng và khoảng cách trong bảng bên cạnh.`;
+  status.textContent = t`${text} Bạn vẫn xem được thông tin phòng và khoảng cách trong bảng bên cạnh.`;
 }
 
 async function loadGoogle() {
-  const response = await fetch(`/api/mo/${data.kind}`, { method: 'POST' });
+  const response = await fetch(local(`/api/mo/${data.kind}`), { method: 'POST' });
   const access = await response.json();
   if (!response.ok) throw new Error(access.error);
   window.gm_authFailure = () => fail();
   await new Promise((resolve, reject) => {
     window.banDoSanSang = resolve;
     const script = document.createElement('script');
-    const query = new URLSearchParams({ key: access.key, v: 'weekly', loading: 'async', language: 'vi', region: 'VN', callback: 'banDoSanSang' });
+    const query = new URLSearchParams({ key: access.key, v: 'weekly', loading: 'async', language: english ? 'en' : 'vi', region: 'VN', callback: 'banDoSanSang' });
     script.src = `https://maps.googleapis.com/maps/api/js?${query}`;
     script.nonce = document.querySelector('script[nonce]').nonce;
     script.onerror = () => reject(new Error());
@@ -65,7 +65,7 @@ async function overview() {
     for (const [roomId, item] of roomPins) {
       const chosen = roomId === id;
       item.setName(chosen ? room.name : item.price);
-      item.setDistance(chosen ? 'quanh khu vực này' : null);
+      item.setDistance(chosen ? t`quanh khu vực này` : null);
       item.node.classList.toggle('ghim-an', Boolean(room) && !chosen);
       item.marker.style.zIndex = chosen ? 2 : 1;
     }
@@ -98,7 +98,7 @@ async function overview() {
   map = new library.Map3DElement({
     mode: 'SATELLITE', gestureHandling: 'COOPERATIVE',
     center: { ...START.center, altitude: 0 }, range: START.range, tilt: START.tilt, heading: 0,
-    description: 'Bản đồ địa hình Ninh Bình với các phòng và điểm du lịch',
+    description: t`Bản đồ địa hình Ninh Bình với các phòng và điểm du lịch`,
   });
   map.addEventListener('gmp-error', () => fail());
 
@@ -157,22 +157,22 @@ async function roomMap() {
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.diem === id));
     line?.setMap(null);
     const sight = sights.find((item) => item.id === id);
-    write(['p', `Đang tìm đường tới ${sight.name}`]);
+    write(['p', t`Đang tìm đường tới ${sight.name}`]);
     result.scrollIntoView({ block: 'nearest' });
     try {
       const response = await fetch(`/api/duong-di?${new URLSearchParams({ phong: room.id, diem: id })}`);
       const route = await response.json();
       if (shown !== id) return;
       if (!response.ok) throw new Error(route.error);
-      const km = (route.meters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-      const vehicle = route.mode === 'xe-may' ? 'đi xe máy' : 'đi ô tô';
+      const km = (route.meters / 1000).toLocaleString(locale, { maximumFractionDigits: 1 });
+      const vehicle = route.mode === 'xe-may' ? t`đi xe máy` : t`đi ô tô`;
       write(
-        ['p', `Tới ${sight.name}`],
-        ['b', `Khoảng ${km} km, ${route.minutes} phút ${vehicle}`],
+        ['p', t`Tới ${sight.name}`],
+        ['b', t`Khoảng ${km} km, ${route.minutes} phút ${vehicle}`],
         route.mode === 'xe-may'
-          ? ['p', 'Đường xe máy của Google đang thử nghiệm, có thể thiếu lối đi hoặc chưa phải đường tốt nhất.']
-          : ['p', 'Google chưa có đường xe máy cho chặng này, nên đây là đường ô tô.'],
-        ['p', 'Tính từ giữa khu vực, không phải từ đúng cửa phòng.'],
+          ? ['p', t`Đường xe máy của Google đang thử nghiệm, có thể thiếu lối đi hoặc chưa phải đường tốt nhất.`]
+          : ['p', t`Google chưa có đường xe máy cho chặng này, nên đây là đường ô tô.`],
+        ['p', t`Tính từ giữa khu vực, không phải từ đúng cửa phòng.`],
         ...route.warnings.map((warning) => ['p', warning]),
       );
       if (!map) return;
@@ -183,7 +183,7 @@ async function roomMap() {
     } catch (error) {
       if (shown !== id) return;
       shown = null;
-      write(['p', `${error.message || 'Chưa xem được đường đi lúc này.'} Khoảng cách theo đường chim bay là ${sight.label}.`]);
+      write(['p', t`${error.message || t`Chưa xem được đường đi lúc này.`} Khoảng cách theo đường chim bay là ${sight.label}.`]);
     }
   }
   document.addEventListener('click', (event) => {

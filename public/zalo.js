@@ -23,8 +23,16 @@ export function countInterest(kind, code = 0) {
   }).catch(() => {});
 }
 
+export const CHAT_LINK = 'a[href^="https://zalo.me/"], a[href^="https://wa.me/"]';
+// WhatsApp cho điền sẵn tin ngay trong đường dẫn, nên không cần chép và dán. Trả về false nếu nút này mở Zalo.
+export function fillWhatsApp(link, text) {
+  if (!link.href.startsWith('https://wa.me/')) return false;
+  link.href = `${link.href.split('?')[0]}?text=${encodeURIComponent(text)}`;
+  return true;
+}
+
 // Nút có data-tin: chép tin trước, trình duyệt vẫn tự mở Zalo ở thẻ mới.
 export function sendToZalo(event) {
   const button = event.target.closest?.('a[data-tin]');
-  if (button) copy(button.dataset.tin);
+  if (button && !fillWhatsApp(button, button.dataset.tin)) copy(button.dataset.tin);
 }

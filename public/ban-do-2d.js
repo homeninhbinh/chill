@@ -242,12 +242,12 @@ export async function openFlat({ box, bounds, cooperative, sights, tiles, area, 
   source.onAdd = () => {
     const node = document.createElement('details');
     node.className = 'nguon-2d';
-    node.innerHTML = `<summary>© OpenStreetMap và nguồn khác</summary><div>${credit}</div>`;
+    node.innerHTML = `<summary>${t`© OpenStreetMap và nguồn khác`}</summary><div>${credit}</div>`;
     L.DomEvent.disableClickPropagation(node);
     return node;
   };
   source.addTo(view);
-  if (!touch) L.control.zoom({ position: 'bottomright', zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(view);
+  if (!touch) L.control.zoom({ position: 'bottomright', zoomInTitle: t`Phóng to`, zoomOutTitle: t`Thu nhỏ` }).addTo(view);
   for (const node of holder.querySelectorAll('.leaflet-control')) node.classList.add('maplibregl-ctrl');
 
   const streets = streetLayer(file).addTo(view);

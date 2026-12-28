@@ -2,9 +2,9 @@
 // Chỗ ở có `radius` lớn hơn 0 là chưa chắc vị trí: chấm chỉ gần đúng, chỗ thật nằm trong vòng tròn.
 
 const VERSION = new URL(import.meta.url).search;
-const [{ pin, ring }, { copy, countInterest, sendToZalo }, { dragSheet }, { leftGallery, openGallery }, {
+const [{ pin, ring }, { CHAT_LINK, copy, countInterest, sendToZalo }, { dragSheet }, { leftGallery, openGallery }, { english, local, locale, t, tr }, {
   BLUE, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, reliefButton, sayFailed, settled, showArea, small, stackLevels, tidy,
-}] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/bo-anh.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
+}] = await Promise.all(['/ghim.js', '/zalo.js', '/bang-keo.js', '/bo-anh.js', '/tieng.js', '/nen-ban-do.js'].map((path) => import(path + VERSION)));
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
 const box = document.getElementById('ban-do');
@@ -59,7 +59,7 @@ const covered = () => (small ? { top: header.offsetHeight, bottom: Math.min(shee
 const bySight = new Map(data.sights.map((sight) => [sight.id, sight]));
 // Khoảng cách theo đường thẳng, đủ để xếp thứ tự. Số phút chạy xe thật hiện khi mở từng chỗ.
 const kmBetween = (a, b) => Math.hypot((a.lat - b.lat) * 111.32, (a.lng - b.lng) * 111.32 * Math.cos(a.lat * Math.PI / 180));
-const shortKm = (value) => (value < 0.1 ? 'dưới 100 m' : value < 1 ? `${Math.round(value * 10) * 100} m` : `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`);
+const shortKm = (value) => (value < 0.1 ? t`dưới 100 m` : value < 1 ? `${Math.round(value * 10) * 100} m` : `${value.toLocaleString(locale, { maximumFractionDigits: 1 })} km`);
 const closest = (place) => data.sights.reduce((best, sight) => (kmBetween(place, sight) < kmBetween(place, best) ? sight : best)).name;
 
 // Chỗ đã lưu chỉ nằm trong máy của khách.
@@ -68,11 +68,11 @@ const saved = new Set((() => { try { return JSON.parse(localStorage.getItem(SAVE
 const saveOnly = document.querySelector('[data-chi-luu]');
 function showSaved() {
   saveOnly.hidden = !saved.size && !filter.luu;
-  saveOnly.textContent = saved.size ? `Đã lưu ${saved.size}` : 'Đã lưu';
+  saveOnly.textContent = saved.size ? t`Đã lưu ${saved.size}` : t`Đã lưu`;
   const on = saved.has(selected.item?.ma);
   for (const button of document.querySelectorAll('[data-luu]')) {
     button.setAttribute('aria-pressed', String(on));
-    button.setAttribute('aria-label', on ? 'Bỏ lưu chỗ này' : 'Lưu chỗ này');
+    button.setAttribute('aria-label', on ? t`Bỏ lưu chỗ này` : t`Lưu chỗ này`);
   }
 }
 function toggleSaved() {
@@ -84,18 +84,18 @@ function toggleSaved() {
 }
 
 const homeName = ({ ma }) => `Home ${String(ma).padStart(3, '0')}`;
-const stayKind = ({ loai, khu }) => `${loai || 'Chỗ ở'} · ${khu}`;
-const money = (value) => `${value.toLocaleString('vi-VN')}đ`;
+const stayKind = ({ loai, khu }) => `${tr(loai) || t`Chỗ ở`} · ${khu}`;
+const money = (value) => t`${value.toLocaleString(locale)}đ`;
 // Giá của các nơi sang (có placeId) là giá thấp nhất trên Google Maps, nên ghi "từ". Giá tham khảo khác ghi "khoảng".
-const priceWord = ({ giaDen, nguonGia, placeId }) => (giaDen || placeId ? 'từ ' : nguonGia ? 'khoảng ' : '');
+const priceWord = ({ giaDen, nguonGia, placeId }) => (giaDen || placeId ? t`từ ` : nguonGia ? t`khoảng ` : '');
 const stayPrice = (stay) => {
-  if (!stay.gia) return 'Hỏi giá qua Zalo';
-  const text = `${priceWord(stay)}${money(stay.gia)}${stay.giaDen ? ` đến ${money(stay.giaDen)}` : ''} một đêm`;
+  if (!stay.gia) return t`Hỏi giá qua Zalo`;
+  const text = t`${priceWord(stay)}${money(stay.gia)}${stay.giaDen ? t` đến ${money(stay.giaDen)}` : ''} một đêm`;
   return text[0].toUpperCase() + text.slice(1);
 };
 // Tên dài thì cắt bớt trên bản đồ, bấm vào vẫn thấy đủ.
 const shortName = (name) => (name.length > 32 ? `${name.slice(0, 31).replace(/\s+\S*$/, '').replace(/[^\p{L}\p{N}]+(\p{L})?$/u, '')}…` : name);
-const shortPrice = (stay) => (stay.giaDen ? `${stay.gia.toLocaleString('vi-VN')} - ${money(stay.giaDen)}` : `${priceWord(stay)}${money(stay.gia)}`);
+const shortPrice = (stay) => (stay.giaDen ? `${stay.gia.toLocaleString(locale)} - ${money(stay.giaDen)}` : `${priceWord(stay)}${money(stay.gia)}`);
 
 const ROUND = { 'line-cap': 'round', 'line-join': 'round' };
 const lines = [
@@ -117,20 +117,20 @@ const dots = [
 const roads = new Map();
 async function loadRoads(key) {
   if (!roads.has(key)) {
-    const response = await fetch(`/api/duong-di?${key}`).catch(() => null);
+    const response = await fetch(local(`/api/duong-di?${key}`)).catch(() => null);
     if (!response?.ok) return null;
     roads.set(key, await response.json());
   }
   return roads.get(key);
 }
 
-const kmText = ({ km }) => `${km.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`;
+const kmText = ({ km }) => `${km.toLocaleString(locale, { maximumFractionDigits: 1 })} km`;
 function drawRoads(legs, chosen) {
   map?.getSource('duong_di').setData(collection(legs
     .map((leg) => feature('LineString', leg.line, { chinh: leg.id === chosen }))));
   for (const [id, item] of sightPins) {
     const leg = legs.find((one) => one.id === id);
-    item.setDistance(leg ? `${kmText(leg)} · ${leg.minutes} phút` : null);
+    item.setDistance(leg ? t`${kmText(leg)} · ${leg.minutes} phút` : null);
     item.node.classList.toggle('ghim-chon', id === chosen);
     item.rank = id === chosen ? 15 : leg ? 10 - leg.minutes / 100 : 1;
     item.marker.getElement().style.zIndex = Math.round(item.rank);
@@ -146,7 +146,7 @@ async function showRides(node, key, place) {
   if (selected !== wanted) return;
   if (!legs?.length) {
     bring(lngLat(place), 13);
-    list.append(Object.assign(document.createElement('li'), { textContent: 'Chưa xem được đường đi lúc này.' }));
+    list.append(Object.assign(document.createElement('li'), { textContent: t`Chưa xem được đường đi lúc này.` }));
     return;
   }
   const choose = (id) => {
@@ -163,7 +163,7 @@ async function showRides(node, key, place) {
     button.dataset.toi = leg.id;
     const name = Object.assign(document.createElement('span'), { textContent: data.sights.find(({ id }) => id === leg.id).name });
     const far = Object.assign(document.createElement('b'), { textContent: kmText(leg) });
-    far.append(Object.assign(document.createElement('small'), { textContent: ` · ${leg.minutes} phút` }));
+    far.append(Object.assign(document.createElement('small'), { textContent: t` · ${leg.minutes} phút` }));
     button.append(name, far);
     button.addEventListener('click', () => choose(leg.id));
     const row = document.createElement('li');
@@ -198,19 +198,19 @@ async function showPhotos(stay) {
   const more = document.querySelector('[data-xem-anh]');
   more.hidden = true;
   list.replaceChildren();
-  note.textContent = `${stay.nguonGia ? `Giá tham khảo theo ${stay.nguonGia}, có thể khác theo ngày. ` : ''}${stay.soPhong ? `Số phòng theo ${stay.nguonPhong}. ` : ''}${stay.radius ? 'Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ' : ''}Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở và hỏi đường vào.`;
+  note.textContent = t`${stay.nguonGia ? t`Giá tham khảo theo ${stay.nguonGia}, có thể khác theo ngày. ` : ''}${stay.soPhong ? t`Số phòng theo ${stay.nguonPhong}. ` : ''}${stay.radius ? t`Vị trí chưa chắc chắn, chỗ này nằm đâu đó trong vòng tròn. ` : ''}Ảnh tham khảo. Nhắn Zalo để xin ảnh phòng bạn định ở và hỏi đường vào.`;
   const response = await fetch(`/api/cho-o/${stay.ma}/anh`).catch(() => null);
   const photos = response?.ok ? await response.json() : [];
   if (selected !== wanted) return;
   list.hidden = !photos.length;
   list.scrollLeft = 0;
   more.hidden = photos.length <= STRIP;
-  more.textContent = `Xem cả ${photos.length} ảnh`;
+  more.textContent = t`Xem cả ${photos.length} ảnh`;
   more.onclick = () => openGallery({ title: stay.ten, photos });
   list.append(...photos.slice(0, STRIP).map(({ file, small, width, smallWidth }, i) => {
     const picture = Object.assign(document.createElement('img'), {
       loading: 'lazy', sizes: '17rem', srcset: `/anh/${small} ${smallWidth}w, /anh/${file} ${width}w`, src: `/anh/${small}`,
-      alt: `${stay.ten}, ảnh ${i + 1} trên ${photos.length}`, width: 320, height: 240,
+      alt: t`${stay.ten}, ảnh ${i + 1} trên ${photos.length}`, width: 320, height: 240,
     });
     const link = Object.assign(document.createElement('a'), { href: `/anh/${file}`, target: '_blank', rel: 'noopener' });
     link.addEventListener('click', (event) => {
@@ -244,14 +244,14 @@ function goBackTo({ stop, scroll, view }) {
 
 async function share() {
   const { kind, item } = selected;
-  const path = kind === 'cho' ? `/cho-o/${item.ma}` : card(`${kind}:${item.id}`).querySelector(kind === 'phong' ? 'a[href^="/phong/"]' : 'a[href^="/di-choi/"]').getAttribute('href');
+  const path = kind === 'cho' ? local(`/cho-o/${item.ma}`) : card(`${kind}:${item.id}`).querySelector(kind === 'phong' ? 'a[href*="/phong/"]' : 'a[href*="/di-choi/"]').getAttribute('href');
   const url = new URL(path, location.origin).href;
   const title = kind === 'cho' ? item.ten : item.name;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     await navigator.share({ title, url }).catch(() => {});
     return;
   }
-  say(await copy(url) ? 'Đã chép đường dẫn, bạn dán để gửi đi.' : `Đường dẫn: ${url}`);
+  say(await copy(url) ? t`Đã chép đường dẫn, bạn dán để gửi đi.` : t`Đường dẫn: ${url}`);
 }
 
 function select(next, { focus = true, remember = true, zoom = 0, back = false } = {}) {
@@ -270,19 +270,19 @@ function select(next, { focus = true, remember = true, zoom = 0, back = false } 
   if (kind === 'cho') {
     node.querySelector('[data-cho-ten]').textContent = item.ten;
     node.querySelector('[data-cho-gia]').textContent = stayPrice(item);
-    node.querySelector('[data-cho-khu]').textContent = `${stayKind(item)}${item.soPhong ? ` · ${item.soPhong} phòng` : ''} · ${homeName(item)}${item.radius && !item.placeId ? ' · vị trí gần đúng' : ''}`;
+    node.querySelector('[data-cho-khu]').textContent = `${stayKind(item)}${item.soPhong ? t` · ${item.soPhong} phòng` : ''} · ${homeName(item)}${item.radius && !item.placeId ? t` · vị trí gần đúng` : ''}`;
     node.querySelector('details').open = false;
     // Biết mã địa điểm thì mở đúng nơi đó trên Google Maps. Chưa chắc vị trí thì tìm theo tên, để khách khỏi đi nhầm.
-    const target = item.placeId || item.radius ? `${item.ten}, Ninh Bình` : `${item.lat},${item.lng}`;
+    const target = item.placeId || item.radius ? t`${item.ten}, Ninh Bình` : `${item.lat},${item.lng}`;
     node.querySelector('[data-chi-duong]').href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}${item.placeId ? `&destination_place_id=${item.placeId}` : ''}`;
     showPhotos(item);
     // Máy chủ tự đổi sang đường dẫn có tên chỗ ở.
-    const page = `/cho-o/${item.ma}`;
+    const page = local(`/cho-o/${item.ma}`);
     const form = node.querySelector('[data-hoi-cho]');
     if (form) form.href = `${page}#hoi-phong`;
     node.querySelector('[data-xem-cho]').href = page;
     const ask = node.querySelector('[data-tin]');
-    if (ask) ask.dataset.tin = `Chào bạn, mình muốn hỏi ${item.ten} (${homeName(item)}). Còn phòng trống không${item.gia && !item.nguonGia ? '' : ' và giá bao nhiêu'} ạ?`;
+    if (ask) ask.dataset.tin = t`Chào bạn, mình muốn hỏi ${item.ten} (${homeName(item)}). ${item.gia && !item.nguonGia ? t`Còn phòng trống không ạ?` : t`Còn phòng trống không và giá bao nhiêu ạ?`}`;
   }
   showSaved();
   if ((kind === 'cho' || kind === 'phong') && before.item !== item) { countInterest('xem', item.ma); rememberSeen(item.ma); }
@@ -371,10 +371,10 @@ function row({ kind, item, place }) {
   if (photo) button.append(Object.assign(document.createElement('img'), { src: `/anh/${photo}`, alt: '', width: 112, height: 84, loading: 'lazy' }));
   const text = document.createElement('span');
   const center = filter.gan && bySight.get(filter.gan);
-  const where = center ? `cách ${shortKm(kmBetween(place, center))}` : `gần ${closest(place)}`;
+  const where = center ? t`cách ${shortKm(kmBetween(place, center))}` : t`gần ${closest(place)}`;
   text.append(
     Object.assign(document.createElement('b'), { textContent: kind === 'phong' ? item.name : item.ten }),
-    Object.assign(document.createElement('small'), { textContent: `${kind === 'phong' ? 'Homestay' : item.loai || 'Chỗ ở'} · ${where}` }),
+    Object.assign(document.createElement('small'), { textContent: `${kind === 'phong' ? 'Homestay' : tr(item.loai) || t`Chỗ ở`} · ${where}` }),
   );
   const price = kind === 'phong' ? item.price : item.gia && shortPrice(item);
   if (price) text.append(Object.assign(document.createElement('span'), { className: 'bd-gia', textContent: price }));
@@ -399,15 +399,16 @@ function fillList({ more = false } = {}) {
   listed = key;
   const near = filter.gan && bySight.get(filter.gan).name;
   document.querySelector('[data-dem-cho]').textContent = found.length
-    ? `${found.length} chỗ ở${near ? ` gần ${near}` : filter.luu ? ' đã lưu' : ' trong khung này'}` : 'Chưa thấy chỗ ở phù hợp';
-  document.querySelector('[data-dem-ta]').textContent = !found.length ? 'Thử kéo bản đồ sang khu khác hoặc bỏ bớt lọc'
-    : near ? `Trong ${NEAR_KM} km, tính theo đường thẳng` : small ? (document.querySelector('.bd-giup') ? '' : 'Kéo lên để xem danh sách') : 'Kéo bản đồ để đổi khu';
+    ? t`${found.length} chỗ ở${near ? t` gần ${near}` : filter.luu ? t` đã lưu` : t` trong khung này`}` : t`Chưa thấy chỗ ở phù hợp`;
+  document.querySelector('[data-dem-ta]').textContent = !found.length ? t`Thử kéo bản đồ sang khu khác hoặc bỏ bớt lọc`
+    : near ? t`Trong ${NEAR_KM} km, tính theo đường thẳng` : small ? (document.querySelector('.bd-giup') ? '' : t`Kéo lên để xem danh sách`) : t`Kéo bản đồ để đổi khu`;
   document.querySelector('[data-ds]').replaceChildren(...found.slice(0, shown).map(row));
   document.querySelector('[data-them]').hidden = found.length <= shown;
 }
 
 // Trên ghim chật chỗ nên viết gọn: khoảng 570k, 1,1tr - 2,5tr.
-const tight = (value) => (value < 1_000_000 ? `${Math.round(value / 1000)}k` : `${(value / 1_000_000).toFixed(1).replace('.0', '').replace('.', ',')}tr`);
+const millions = (value) => (value / 1_000_000).toFixed(1).replace('.0', '');
+const tight = (value) => (value < 1_000_000 ? `${Math.round(value / 1000)}k` : english ? `${millions(value)}M` : `${millions(value).replace('.', ',')}tr`);
 const pinPrice = (stay) => (stay.giaDen ? `${tight(stay.gia)} - ${tight(stay.giaDen)}` : priceWord(stay) + tight(stay.gia));
 
 // Giống Google Maps: nhìn xa thì chỉ chỗ được khách quan tâm nhất có ghim ảnh và tên, chỗ khác là chấm nhỏ hoặc chưa hiện.
@@ -497,9 +498,9 @@ const suggestions = () => [
   ...seen.map((ma) => {
     const room = data.rooms.find((one) => one.ma === ma);
     const stay = stays.find((one) => one.ma === ma);
-    return room ? { kind: 'phong', item: room, name: room.name, note: 'Vừa xem' } : stay && { kind: 'cho', item: stay, name: stay.ten, note: 'Vừa xem' };
+    return room ? { kind: 'phong', item: room, name: room.name, note: t`Vừa xem` } : stay && { kind: 'cho', item: stay, name: stay.ten, note: t`Vừa xem` };
   }).filter(Boolean).slice(0, 3),
-  ...data.sights.slice(0, 5).map((item) => ({ kind: 'diem', item, name: item.name, note: 'Chỗ chơi' })),
+  ...data.sights.slice(0, 5).map((item) => ({ kind: 'diem', item, name: item.name, note: t`Chỗ chơi` })),
 ];
 
 function find({ suggest = false } = {}) {
@@ -511,13 +512,13 @@ function find({ suggest = false } = {}) {
   const wanted = (item, text) => String(item.ma) === code || has(text);
   const has = (text) => words.every((word) => searchable(text).includes(word));
   const found = !words.length ? suggestions() : [
-    ...data.sights.filter(({ name }) => has(name)).map((item) => ({ kind: 'diem', item, name: item.name, note: 'Chỗ chơi' })),
+    ...data.sights.filter(({ name }) => has(name)).map((item) => ({ kind: 'diem', item, name: item.name, note: t`Chỗ chơi` })),
     ...data.rooms.filter((room) => wanted(room, room.name)).map((item) => ({ kind: 'phong', item, name: item.name, note: item.price })),
     ...stays.filter((stay) => wanted(stay, `${stay.ten} ${stayKind(stay)}`)).map((item) => ({ kind: 'cho', item, name: item.ten, note: `${stayKind(item)}${item.gia ? `, ${shortPrice(item)}` : ''}` })),
   ];
   const LIMIT = 20;
-  document.querySelector('[data-tim-bao]').textContent = !words.length ? 'Gợi ý cho bạn' : !found.length ? 'Không thấy. Thử tên homestay, điểm chơi như Tam Cốc, hoặc loại chỗ ở như resort.'
-    : found.length > LIMIT ? `Có ${found.length} chỗ, đang hiện ${LIMIT} chỗ đầu.` : `Có ${found.length} chỗ.`;
+  document.querySelector('[data-tim-bao]').textContent = !words.length ? t`Gợi ý cho bạn` : !found.length ? t`Không thấy. Thử tên homestay, điểm chơi như Tam Cốc, hoặc loại chỗ ở như resort.`
+    : found.length > LIMIT ? t`Có ${found.length} chỗ, đang hiện ${LIMIT} chỗ đầu.` : t`Có ${found.length} chỗ.`;
   document.querySelector('[data-tim-ra]').replaceChildren(...found.slice(0, LIMIT).map(({ kind, item, name, note }) => {
     const button = Object.assign(document.createElement('button'), { type: 'button' });
     button.append(Object.assign(document.createElement('b'), { textContent: name }), Object.assign(document.createElement('small'), { textContent: note }));
@@ -542,7 +543,7 @@ const roomById = (id) => data.rooms.find((room) => room.id === id);
 
 document.addEventListener('click', (event) => {
   sendToZalo(event);
-  if (event.target.closest('a[href^="https://zalo.me/"]')) countInterest('zalo', selected.item?.ma);
+  if (event.target.closest(CHAT_LINK)) countInterest('zalo', selected.item?.ma);
   const at = (name) => event.target.closest(`[data-${name}]`);
   const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey;
   if (plain && (at('chon') || at('bay'))) event.preventDefault();
@@ -576,7 +577,7 @@ addEventListener('popstate', () => {
 });
 
 async function loadStays() {
-  const response = await fetch(`/api/cho-o${VERSION}`);
+  const response = await fetch(local(`/api/cho-o${VERSION}`));
   if (!response.ok) throw new Error(`cho-o: ${response.status}`);
   stays = (await response.json()).filter((stay) => !data.rooms.some((room) => room.ma === stay.ma));
 }
@@ -627,8 +628,8 @@ async function open() {
   // Vị trí của khách chỉ dùng để vẽ chấm xanh trong trình duyệt này.
   const locate = new GeolocateControl({ trackUserLocation: true, fitBoundsOptions: { maxZoom: 14 }, positionOptions: { enableHighAccuracy: true } });
   map.addControl(locate, 'bottom-right');
-  locate.on('outofmaxbounds', () => say('Bạn đang ở ngoài khu vực Ninh Bình.'));
-  locate.on('error', () => say('Chưa lấy được vị trí. Hãy cho phép trình duyệt dùng vị trí.'));
+  locate.on('outofmaxbounds', () => say(t`Bạn đang ở ngoài khu vực Ninh Bình.`));
+  locate.on('error', () => say(t`Chưa lấy được vị trí. Hãy cho phép trình duyệt dùng vị trí.`));
 
   for (const sight of data.sights) {
     const item = pin(sight);
@@ -682,5 +683,5 @@ async function open() {
 showSaved();
 open().catch((error) => {
   console.error(error);
-  sayFailed(status, 'Chưa mở được bản đồ lúc này. Bạn vẫn xem được thông tin phòng và chỗ chơi ở bảng bên cạnh.', error);
+  sayFailed(status, t`Chưa mở được bản đồ lúc này. Bạn vẫn xem được thông tin phòng và chỗ chơi ở bảng bên cạnh.`, error);
 });
