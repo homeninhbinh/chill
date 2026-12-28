@@ -26,6 +26,21 @@ test('đường xe máy nối được mọi điểm, dài hơn đường chim b
   }
 });
 
+test('không đi vòng xa chỉ để nhanh hơn một hai phút', () => {
+  // Số km dài nhất chấp nhận được. Trước đây ba tuyến này là 10, 12,8 và 57 km.
+  const home = { lat: 20.21677, lng: 105.9384 };
+  const [trangAn, bichDong, tamChuc] = pick('trang-an', 'bich-dong', 'tam-chuc');
+  assert.ok(roads.measure(home, trangAn).km < 8);
+  assert.ok(roads.measure(trangAn, bichDong).km < 11);
+  assert.ok(roads.measure(home, tamChuc).km < 51);
+});
+
+test('không dẫn khách qua lối mòn giữa đồng khi có đường khác', () => {
+  const [hangMua] = pick('hang-mua');
+  const line = roads.path({ lat: 20.21677, lng: 105.9384 }, hangMua);
+  assert.ok(!line.some(([lng, lat]) => distanceKm({ lat, lng }, { lat: 20.2225, lng: 105.94449 }) < 0.01));
+});
+
 test('đường vẽ liền mạch, đúng số km và tới sát điểm đến', () => {
   const [from, to] = pick('tam-coc', 'bai-dinh');
   const line = roads.path(from, to).map(([lng, lat]) => ({ lat, lng }));
