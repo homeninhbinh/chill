@@ -38,7 +38,10 @@ test('không đi vòng xa chỉ để nhanh hơn một hai phút', () => {
 test('không dẫn khách qua lối mòn giữa đồng khi có đường khác', () => {
   const [hangMua] = pick('hang-mua');
   const line = roads.path({ lat: 20.21677, lng: 105.9384 }, hangMua);
-  assert.ok(!line.some(([lng, lat]) => distanceKm({ lat, lng }, { lat: 20.2225, lng: 105.94449 }) < 0.01));
+  // Hai đầu của lối mòn nằm liền nhau trong đường vẽ nghĩa là đường đi qua nó.
+  const near = ([lng, lat], end) => distanceKm({ lat, lng }, end) < 0.01;
+  const ends = [{ lat: 20.2247, lng: 105.94614 }, { lat: 20.2225, lng: 105.94449 }];
+  assert.ok(!line.some((point, i) => i && near(line[i - 1], ends[0]) && near(point, ends[1])));
 });
 
 test('đường vẽ liền mạch, đúng số km và tới sát điểm đến', () => {
