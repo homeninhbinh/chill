@@ -35,6 +35,12 @@ test('không đi vòng xa chỉ để nhanh hơn một hai phút', () => {
   assert.ok(roads.measure(home, tamChuc).km < 51);
 });
 
+test('vẫn đi đường đất mà ô tô chạy được, không vòng xa để tránh', () => {
+  // Google Maps chỉ đường ô tô 2,3 km cho tuyến này.
+  const [trangAn] = pick('trang-an');
+  assert.ok(roads.measure({ lat: 20.26855, lng: 105.9143 }, trangAn).km < 2.7);
+});
+
 test('không dẫn khách qua lối mòn giữa đồng khi có đường khác', () => {
   const [hangMua] = pick('hang-mua');
   const line = roads.path({ lat: 20.21677, lng: 105.9384 }, hangMua);
