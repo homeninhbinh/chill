@@ -36,7 +36,7 @@ before(async () => {
   base = `http://127.0.0.1:${app.server.address().port}`;
   cookie = (await admin('POST', 'dang-nhap', { password: PASSWORD })).headers.get('set-cookie').split(';')[0];
   app.store.db.exec("INSERT INTO stay_photos SELECT stay, 0, 'a.webp', 'b.webp', 4, 3, 4 FROM codes WHERE stay IS NOT NULL");
-  ma = app.store.publicStays().find(({ radius }) => !radius).ma;
+  ma = app.store.publicStays().find(({ radius, placeId }) => !radius && !placeId).ma;
 });
 after(() => { app.server.close(); app.server.closeAllConnections(); rmSync(dir, { recursive: true, force: true }); });
 
@@ -146,8 +146,11 @@ test('trang riêng của chỗ ở: chỉ lên Google khi chủ nhà đã hợp 
   assert.match(before, /không phải trang của chỗ ở/);
   assert.doesNotMatch(before, /ld\+json/);
   assert.match(before, /maps\/dir\/\?api=1&(amp;)?destination=\d+\.\d+,\d+/);
+  // Nơi có mã Google thì chỉ đường tới đúng nơi đó.
+  const known = app.store.publicStays().find(({ placeId }) => placeId);
+  assert.ok((await (await get((await get(`/cho-o/${known.ma}`)).headers.get('location'))).text()).includes(`destination_place_id=${known.placeId}`));
   // Vị trí chưa chắc thì chỉ đường theo tên, không theo điểm.
-  const rough = app.store.publicStays().find(({ radius }) => radius);
+  const rough = app.store.publicStays().find(({ radius, placeId }) => radius && !placeId);
   assert.match(await (await get((await get(`/cho-o/${rough.ma}`)).headers.get('location'))).text(), new RegExp(`destination=${encodeURIComponent(`${rough.ten}, Ninh Bình`).replace(/[.*()]/g, '\\$&')}`));
   assert.doesNotMatch(before, /NaN|undefined|\[object/);
   assert.match(before, new RegExp(`data-ma="${ma}"`));
