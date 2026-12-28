@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { indexNowKey } from '../lib/seo.js';
 import { createApp } from '../server.js';
 
 const WEB = 'https://vi-du.vn';
@@ -22,6 +23,9 @@ const graph = (page) => JSON.parse(/<script type="application\/ld\+json">(.*?)<\
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'seo-'));
   app = createApp({ dataDir: dir, publicUrl: WEB });
+  // Chỗ ở trong danh sách, có ảnh bìa và giá, để các trang theo nhu cầu có dữ liệu.
+  app.store.db.exec(`INSERT INTO stay_photos SELECT stay, 0, 'a.webp', 'b.webp', 4, 3, 4 FROM codes WHERE stay IS NOT NULL;
+    INSERT OR REPLACE INTO stay_prices (stay, price, source) SELECT stay, 300000 + stay * 1000, 'Nơi Xem Giá' FROM stay_picks`);
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${app.server.address().port}`;
   const photo = readFileSync(new URL('../scripts/mau/room-deluxe-nho.webp', import.meta.url));
@@ -45,7 +49,7 @@ const sitemapPaths = async () => [...(await text('/sitemap.xml')).matchAll(/<loc
 
 test('mọi trang trong sitemap mở được, có tiêu đề, mô tả riêng và canonical đúng', async () => {
   const paths = await sitemapPaths();
-  assert.equal(paths.length, 26);
+  assert.equal(paths.length, 33);
   const titles = new Set();
   for (const path of paths) {
     const response = await fetch(base + path, { redirect: 'manual' });
@@ -93,4 +97,33 @@ test('mã xác minh nhận cả thẻ meta, và không mất khi chỉ sửa tê
   store.saveSettings({ siteName, zalo });
   assert.match(await text('/'), /<meta name="google-site-verification" content="abc_DEF-123456">/);
   assert.throws(() => store.saveSettings({ siteName, zalo, bingCode: '"><script>' }), /không hợp lệ/);
+});
+
+test('trang chỗ ở theo nhu cầu: đúng số chỗ, xếp từ gần tới xa, không vượt 5 km', async () => {
+  const page = await text('/homestay/gan-tam-coc');
+  const list = graph(page).find((item) => item['@type'] === 'ItemList');
+  assert.match(page, new RegExp(`Web có ${list.numberOfItems} chỗ ở cách Tam Cốc`));
+  const away = [...page.matchAll(/cách Tam Cốc ([\d,]+) km, \d+ phút/g)].map(([, km]) => Number(km.replace(',', '.')));
+  assert.equal(away.length, list.numberOfItems);
+  assert.deepEqual(away, away.toSorted((a, b) => a - b));
+  assert.ok(away.at(-1) <= 5);
+  const cheap = graph(await text('/homestay/duoi-500k')).find((item) => item['@type'] === 'ItemList');
+  const names = app.store.publicStays().filter(({ gia }) => gia <= 500000).map(({ ten }) => ten);
+  assert.ok(cheap.itemListElement.every(({ name }) => names.includes(name)));
+  assert.equal((await fetch(`${base}/homestay/khong-co`)).status, 404);
+});
+
+test('trang riêng của chỗ chưa hợp tác vẫn không lên Google', async () => {
+  const [stay] = app.store.publicStays();
+  assert.match(await text(app.store.publicStayRoom(String(stay.ma)).url), /name="robots" content="noindex"/);
+  assert.doesNotMatch(await text('/sitemap.xml'), /\/cho-o\/\d/);
+});
+
+test('khoá IndexNow mở được, llms.txt có giá vé, ảnh chia sẻ của điểm chơi tồn tại', async () => {
+  const key = indexNowKey(WEB);
+  assert.equal(await text(`/${key}.txt`), key);
+  assert.match(await text('/llms.txt'), /Tràng An: người lớn 300\.000đ, trẻ em 150\.000đ/);
+  const image = /property="og:image" content="(.*?)"/.exec(await text('/di-choi/trang-an'))[1];
+  const response = await fetch(image.replace(WEB, base));
+  assert.equal(response.headers.get('content-type'), 'image/jpeg');
 });

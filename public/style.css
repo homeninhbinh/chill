@@ -362,7 +362,8 @@ button, input, textarea { font: inherit; color: inherit; }
   .cac-chang, .bon-khu { grid-template-columns: 1fr 1fr; }
   .bai-lich > section > .chang { max-width: 48rem; }
 }
-@media (min-width: 60rem) { .bai-hai { grid-template-columns: 1fr 1fr; gap: 5rem; } }
+.bai.bai-hai { row-gap: 0; }
+@media (min-width: 60rem) { .bai-hai { grid-template-columns: 1fr 1fr; column-gap: 5rem; } }
 
 .xem-them { padding: 4rem var(--le) 2rem; }
 .xem-them ul { display: grid; gap: 1.25rem; margin-top: 1.4rem; }
@@ -385,6 +386,19 @@ button, input, textarea { font: inherit; color: inherit; }
 .cuon small { color: var(--xam); font-weight: 400; }
 .bang-cheo thead th { min-width: 5.5rem; }
 .cuon .nhom { padding-top: 1.4rem; color: var(--nuoc); font-weight: 700; }
+.bai.nhom-dau { gap: 1rem; padding-top: 1.5rem; padding-bottom: 1.5rem; }
+.nhom-dau h1 { font-size: clamp(1.9rem, 4.5vw, 3.2rem); line-height: 1.2; }
+.nhom-dau .duong-dan { margin-bottom: 0; }
+.nhom-dau > * { margin-top: 0; margin-bottom: 0; }
+.cho-ds .nhom-ds { margin: .5rem 0 1rem; padding: 0; }
+.nhom-ds li { padding: .9rem 0; }
+.cho-ds .nhom-ds a { margin: 0; padding: 0; text-decoration: none; }
+.cho-ds .nhom-ds li b { display: block; max-width: none; text-align: left; }
+.cho-ds h2 + .bang-km { margin-top: .5rem; }
+.nhom-ds ~ h2 { margin-top: 2.5rem; }
+.nhom-lk { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.nhom-lk a { display: block; padding: .6rem 1rem; border-radius: 999px; background: var(--sang); font-weight: 600; text-decoration: none; }
+.nhom-lk a:hover { text-decoration: underline; }
 .cho-ds { max-width: 52rem; padding: 1rem var(--le) 4rem; }
 .cho-tim { display: grid; gap: .35rem; margin-top: 1rem; font-weight: 600; }
 .cho-tim[hidden] { display: none; }

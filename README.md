@@ -139,6 +139,10 @@ Logo là `public/icon.svg`, không có chữ nên đổi tên web không ảnh h
 - `/di-choi/<mã điểm>`, `/lich-trinh` và `/cam-nang` là các trang nội dung trong `lib/trang.js`. Giá vé nằm trong `lib/diem-choi.js`, lấy từ trang của Ban quản lý Quần thể danh thắng Tràng An. Khi sửa giá, sửa cả `PRICE_CHECKED`. Nơi miễn phí hoặc chưa rõ giá có nguồn riêng trong `sources`.
 - Thêm một điểm chơi: thêm dòng vào `SIGHTS` trong `lib/geo.js` và mục cùng mã trong `GUIDE` và `TIMES` của `lib/diem-choi.js`. Mỗi chuyến xếp nhiều nhất 8 điểm (`MAX_STOPS`).
 - `lib/seo.js` tạo dữ liệu có cấu trúc, `/sitemap.xml`, `/robots.txt` và `/llms.txt`. Các tệp này chỉ có khi đặt `PUBLIC_URL` (trừ `/robots.txt`).
+- `/homestay/<nhóm>` trong `lib/nhom-cho-o.js` là trang chỗ ở theo nhu cầu: gần Tràng An, gần Tam Cốc, dưới 500.000đ, resort. Số chỗ, giá và số km tính từ danh sách đang hiện, nhóm dưới 3 chỗ thì không có trang. Đừng thêm nhiều trang gần giống nhau, Google coi đó là rác.
+- Sửa nội dung hoặc giá vé thì đổi `UPDATED` trong `lib/diem-choi.js`. Ngày này hiện trên trang và trong sitemap.
+- Sau khi đưa bản mới lên, chạy `node scripts/bao-bing.js https://nb.ap.vn` để báo Bing. ChatGPT và Copilot có dùng kết quả của Bing.
+- Ảnh hiện khi chia sẻ một điểm chơi là `public/anh-diem/<mã>-chia-se.jpg`, cỡ 1200 x 630.
 - Phòng không có toạ độ hay địa chỉ trong dữ liệu có cấu trúc. Phòng mẫu không vào sitemap và có `noindex`.
 - Để Google biết web nhanh hơn: vào [Google Search Console](https://search.google.com/search-console), thêm `https://nb.ap.vn`, chọn cách xác minh "Thẻ HTML", dán thẻ vào `/quan-tri`, mục **Cài đặt**, rồi gửi `sitemap.xml`. [Bing Webmaster](https://www.bing.com/webmasters) làm tương tự.
 

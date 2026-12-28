@@ -13,8 +13,10 @@ import { ImageError } from './lib/images.js';
 import { homeTableFile } from './lib/bang-home.js';
 import { isPushEndpoint, publicPushKey, pushAll } from './lib/bao-tin.js';
 import { InputError, openStore } from './lib/store.js';
-import { llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
-import { creditsPage, guidePage, guidePages, sightPage, staysPage, tripPage } from './lib/trang.js';
+import { UPDATED } from './lib/diem-choi.js';
+import { groupPage, groupPath, stayGroups } from './lib/nhom-cho-o.js';
+import { indexNowKey, llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
+import { creditsPage, guidePage, guidePages, priceLines, sightPage, staysPage, tripPage } from './lib/trang.js';
 import { STAYS_PATH, TRIP_PATH, adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
@@ -144,7 +146,16 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   };
   const take = (kind) => store.takeQuota(kind, DAILY_LIMITS[kind], googleDay());
 
-  const page = () => ({ settings: store.settings(), publicUrl, version, maps, ride });
+  // Ảnh hiện khi gửi đường dẫn qua Zalo, Facebook. Ảnh của điểm chơi có bản JPEG riêng vì nhiều nơi không đọc WebP.
+  const shareImage = (sight) => {
+    if (sight.photo) return sight.photo;
+    const path = `/anh-diem/${sight.id}-chia-se.jpg`;
+    return files.has(path) ? path : null;
+  };
+  const page = () => ({ settings: store.settings(), publicUrl, version, maps, ride, shareImage });
+  const groupsNow = () => stayGroups({ stays: store.publicStays(), sights: store.sights(), ride });
+  // Khoá IndexNow là mã công khai, chỉ để Bing biết đúng chủ web gửi đường dẫn. Xem scripts/bao-bing.js.
+  const indexKey = publicUrl && indexNowKey(publicUrl);
   const clientIp = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim())
     || req.socket.remoteAddress;
 
@@ -454,23 +465,30 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       return sendHtml(req, res, 200, adminPage({ version }));
     }
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
-    if (path === STAYS_PATH) return sendHtml(req, res, 200, staysPage({ ...page(), sights: store.sights(), rooms: store.publicRooms(), stays: store.publicStays() }));
-    if (path === '/cam-nang') return sendHtml(req, res, 200, guidePage({ ...page(), sights: store.sights() }));
+    if (path === STAYS_PATH) return sendHtml(req, res, 200, staysPage({ ...page(), groups: groupsNow(), sights: store.sights(), rooms: store.publicRooms(), stays: store.publicStays() }));
+    if (path === '/cam-nang') return sendHtml(req, res, 200, guidePage({ ...page(), groups: groupsNow(), sights: store.sights() }));
     if (path === '/nguon-anh') return sendHtml(req, res, 200, creditsPage({ ...page(), sights: store.sights() }));
     if (path === '/lich-trinh') return sendHtml(req, res, 200, tripPage({ ...page(), sights: store.sights() }));
     if (path.startsWith('/di-choi/')) {
       const sights = store.sights();
       const sight = sights.find((item) => path === `/di-choi/${item.id}`);
-      if (sight) return sendHtml(req, res, 200, sightPage({ ...page(), sight, sights, rooms: store.publicRooms(), stays: maps.free ? store.publicStays() : [] }));
+      if (sight) return sendHtml(req, res, 200, sightPage({ ...page(), sight, sights, groups: groupsNow(), rooms: store.publicRooms(), stays: maps.free ? store.publicStays() : [] }));
     }
+    if (path.startsWith('/homestay/')) {
+      const groups = groupsNow();
+      const group = groups.find((item) => path === groupPath(item));
+      if (group) return sendHtml(req, res, 200, groupPage({ ...page(), group, groups, sights: store.sights(), updated: UPDATED }));
+    }
+    if (indexKey && path === `/${indexKey}.txt`) return send(req, res, 200, indexKey, { 'Content-Type': 'text/plain; charset=utf-8' });
     if (path === '/robots.txt') return send(req, res, 200, robotsTxt(publicUrl), { 'Content-Type': 'text/plain; charset=utf-8' });
     if (path === '/sitemap.xml' && publicUrl) {
-      const paths = ['/', ...(maps.free ? [TRIP_PATH] : []), ...guidePages(store.sights()).map(([, link]) => link)];
-      return send(req, res, 200, sitemap({ publicUrl, paths, rooms: [...store.publicRooms(), ...(maps.free ? store.partnerRooms() : [])] }), { 'Content-Type': 'application/xml' });
+      const paths = ['/', ...(maps.free ? [TRIP_PATH] : []), ...guidePages(store.sights(), groupsNow()).map(([, link]) => link)];
+      return send(req, res, 200, sitemap({ publicUrl, paths, updated: UPDATED, rooms: [...store.publicRooms(), ...(maps.free ? store.partnerRooms() : [])] }), { 'Content-Type': 'application/xml' });
     }
     if (path === '/llms.txt' && publicUrl) {
-      const pages = guidePages(store.sights());
-      return send(req, res, 200, llmsTxt({ ...page(), pages, rooms: store.publicRooms() }), { 'Content-Type': 'text/plain; charset=utf-8' });
+      const sights = store.sights();
+      const pages = guidePages(sights, groupsNow());
+      return send(req, res, 200, llmsTxt({ ...page(), pages, prices: priceLines(sights), updated: UPDATED, rooms: store.publicRooms(), stays: store.publicStays() }), { 'Content-Type': 'text/plain; charset=utf-8' });
     }
     if (files.has(path)) return sendStatic(req, res, files.get(path));
     return notFound(req, res);
