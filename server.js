@@ -16,8 +16,8 @@ import { InputError, openStore } from './lib/store.js';
 import { UPDATED } from './lib/diem-choi.js';
 import { groupPage, groupPath, stayGroups } from './lib/nhom-cho-o.js';
 import { indexNowKey, llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
-import { creditsPage, guidePage, guidePages, priceLines, sightPage, staysPage, tripPage } from './lib/trang.js';
-import { STAYS_PATH, TRIP_PATH, adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
+import { aboutPage, creditsPage, guidePage, guidePages, priceLines, sightPage, staysPage, tripPage } from './lib/trang.js';
+import { ABOUT_PATH, STAYS_PATH, TRIP_PATH, adminPage, homePage, messagePage, overviewMapPage, roomMapPage, roomPage, tripDays, tripForMap, tripMessage, tripRooms, tripSteps, tripSummary } from './lib/views.js';
 
 const PUBLIC_DIR = join(import.meta.dirname, 'public');
 const MAX_IMAGE = 15 * 1024 * 1024;
@@ -401,6 +401,8 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       }
       case 'POST bao-tin/:id': extra.sent = await notify(); break;
       case 'PUT cai-dat': store.saveSettings(await readJson(req)); break;
+      case 'PUT chu-web/:id': store.setOwnerPhoto(await readBody(req, MAX_IMAGE)); break;
+      case 'DELETE chu-web/:id': store.setOwnerPhoto(null); break;
       case 'POST phong': extra.id = store.createRoom(await readJson(req)); break;
       case 'PUT phong/:id': found(store.updateRoom(id, await readJson(req))); break;
       case 'DELETE phong/:id': found(store.deleteRoom(id)); break;
@@ -467,6 +469,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (path === '/khoe') return send(req, res, 200, 'ok', { 'Content-Type': 'text/plain' });
     if (path === STAYS_PATH) return sendHtml(req, res, 200, staysPage({ ...page(), groups: groupsNow(), sights: store.sights(), rooms: store.publicRooms(), stays: store.publicStays() }));
     if (path === '/cam-nang') return sendHtml(req, res, 200, guidePage({ ...page(), groups: groupsNow(), sights: store.sights() }));
+    if (path === ABOUT_PATH && store.settings().ownerName) return sendHtml(req, res, 200, aboutPage({ ...page(), sights: store.sights() }));
     if (path === '/nguon-anh') return sendHtml(req, res, 200, creditsPage({ ...page(), sights: store.sights() }));
     if (path === '/lich-trinh') return sendHtml(req, res, 200, tripPage({ ...page(), sights: store.sights() }));
     if (path.startsWith('/di-choi/')) {
@@ -482,7 +485,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     if (indexKey && path === `/${indexKey}.txt`) return send(req, res, 200, indexKey, { 'Content-Type': 'text/plain; charset=utf-8' });
     if (path === '/robots.txt') return send(req, res, 200, robotsTxt(publicUrl), { 'Content-Type': 'text/plain; charset=utf-8' });
     if (path === '/sitemap.xml' && publicUrl) {
-      const paths = ['/', ...(maps.free ? [TRIP_PATH] : []), ...guidePages(store.sights(), groupsNow()).map(([, link]) => link)];
+      const paths = ['/', ...(maps.free ? [TRIP_PATH] : []), ...guidePages(store.sights(), groupsNow()).map(([, link]) => link), ...(store.settings().ownerName ? [ABOUT_PATH] : [])];
       return send(req, res, 200, sitemap({ publicUrl, paths, updated: UPDATED, rooms: [...store.publicRooms(), ...(maps.free ? store.partnerRooms() : [])] }), { 'Content-Type': 'application/xml' });
     }
     if (path === '/llms.txt' && publicUrl) {

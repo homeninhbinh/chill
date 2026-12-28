@@ -119,3 +119,5 @@ body.qt { background: #f3f6f4; }
 .kh-nha label { font-size: .875rem; }
 .kh-nha input { display: block; width: 5rem; min-height: 2.75rem; margin-top: .2rem; padding: .4rem .6rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; font-size: 1rem; }
 .kh-nha form > button { min-height: 2.75rem; }
+
+.anh-chu { display: block; width: 8rem; height: 8rem; margin: .8rem 0; border-radius: 50%; object-fit: cover; }

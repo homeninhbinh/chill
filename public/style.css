@@ -779,3 +779,21 @@ button, input, textarea { font: inherit; color: inherit; }
 .gan-them { margin-top: 1.8rem; }
 .gan-chuyen .gan-gia { display: block; color: inherit; font-weight: 600; }
 .gan-diem { padding: 0 var(--le) 3rem; }
+
+/* Khung hỏi phòng: phần không bắt buộc gập lại */
+.hoi-ngay .hoi-ca-dong { grid-column: 1 / -1; }
+.hoi-them summary { padding: .4rem 0; font-size: .9375rem; cursor: pointer; text-decoration: underline; text-underline-offset: .25em; }
+.hoi-them > div { display: grid; gap: .8rem; padding-top: .4rem; }
+.hoi-them label { font-size: .9375rem; font-weight: 600; }
+.hoi-them fieldset label { font-weight: 400; }
+.hoi-them select { display: block; width: 100%; min-height: 2.9rem; margin-top: .25rem; padding: .55rem .6rem; border: 1px solid #8fa59f; border-radius: 8px; background: #fff; font: inherit; font-weight: 400; }
+
+/* Trang giới thiệu chủ web */
+.chu-web { gap: 2.5rem; padding-top: 1.5rem; }
+.chu-web header p { margin-top: .8rem; }
+.chu-web .hai-nut { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.2rem; }
+.chu-anh { width: 10rem; height: 10rem; margin-bottom: 1rem; border-radius: 50%; object-fit: cover; }
+.chu-buoc { display: grid; gap: .7rem; max-width: 65ch; padding-left: 1.4rem; }
+ol.chu-buoc { list-style: decimal; }
+ul.chu-buoc { list-style: disc; }
+.chu-buoc + .ghi { margin-top: 1rem; }

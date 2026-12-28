@@ -634,9 +634,18 @@ function settingsTab() {
     el('form', { onsubmit: action((event) => api('PUT', 'cai-dat', Object.fromEntries(new FormData(event.currentTarget))), 'Đã lưu cài đặt.') },
       field('Tên web', 'siteName', state.settings.siteName, { required: true, maxLength: 60 }),
       field('Số Zalo', 'zalo', state.settings.zalo, { type: 'tel', hint: 'Để trống thì web không hiện nút Zalo.' }),
+      field('Tên của bạn', 'ownerName', state.settings.ownerName, { maxLength: 60, hint: 'Hiện ở trang giới thiệu và khung hỏi phòng. Để trống thì web không có trang giới thiệu.' }),
+      field('Lời giới thiệu', 'ownerIntro', state.settings.ownerIntro, { type: 'textarea', rows: 4, maxLength: 1000, hint: 'Vài câu về bạn. Mọi người đều đọc được.' }),
       field('Mã xác minh Google Search Console', 'googleCode', state.settings.googleCode, { hint: 'Dán thẻ meta Google đưa khi chọn cách xác minh "Thẻ HTML".' }),
       field('Mã xác minh Bing Webmaster', 'bingCode', state.settings.bingCode, { hint: 'Dán thẻ meta Bing đưa. Không bắt buộc.' }),
       el('button', { className: 'nut' }, 'Lưu cài đặt')),
+    el('section', {},
+      el('h2', {}, 'Ảnh của bạn'),
+      el('p', {}, 'Hiện ở trang giới thiệu, để khách biết đang nói chuyện với ai.'),
+      state.settings.ownerPhoto && el('img', { className: 'anh-chu', src: `/anh/${state.settings.ownerPhoto}`, alt: 'Ảnh của bạn' }),
+      el('div', { className: 'nut-hang' },
+        filePicker(state.settings.ownerPhoto ? 'Đổi ảnh' : 'Tải ảnh', { onFiles: async (file) => api('PUT', 'chu-web/anh', await shrink(file, 800)) }),
+        state.settings.ownerPhoto && deleteButton('Xoá ảnh', () => api('DELETE', 'chu-web/anh'), 'Đã xoá ảnh.'))),
   ];
 }
 

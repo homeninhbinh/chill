@@ -192,3 +192,6 @@
   .bd-tam[data-nac='cao'] .bd-ve-ban-do { position: absolute; left: 50%; bottom: 1rem; display: flex; align-items: center; gap: .4rem; min-height: 2.9rem; padding: 0 1.25rem; transform: translateX(-50%); border: 0; border-radius: 999px; background: var(--nuoc); box-shadow: 0 3px 12px rgb(12 51 47 / .35); color: #fff; font: 600 .9375rem/1 'Be Vietnam Pro', sans-serif; cursor: pointer; }
   .bd-tam[data-nac='cao'] .bd-trong { padding-bottom: 5rem; }
 }
+
+.bd-goi:empty { display: none; }
+.bd-giup { color: var(--xam); font-size: .9375rem; }

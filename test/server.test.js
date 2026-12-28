@@ -280,3 +280,30 @@ test('nhắc khi một ngày có hai tuyến thuyền', async () => {
   assert.doesNotMatch(await lich('diem=trang-an&diem=tam-coc&ngay=2'), /đều đi thuyền/);
   assert.doesNotMatch(await (await get('/')).text(), /đều đi thuyền/, 'chuyến gợi ý sẵn chỉ có một tuyến thuyền');
 });
+
+test('trang giới thiệu chủ web chỉ có khi đã nhập tên', async () => {
+  const settings = { siteName: 'Phòng Ninh Bình', zalo: '0929142004' };
+  assert.equal((await get('/gioi-thieu')).status, 404);
+  assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /gioi-thieu/);
+  assert.doesNotMatch(await (await get('/cho-o')).text(), /gioi-thieu/);
+
+  assert.equal((await admin('PUT', 'cai-dat', { ...settings, ownerName: 'Tên <b>Thử</b>', ownerIntro: 'Dòng một\nDòng hai' })).status, 200);
+  assert.equal((await get('/api/quan-tri/chu-web/anh', { method: 'PUT', headers: { 'X-Quan-Tri': '1' }, body: photo })).status, 401);
+  assert.equal((await admin('PUT', 'chu-web/anh', photo)).status, 200);
+  const page = await (await get('/gioi-thieu')).text();
+  assert.match(page, /Mình là Tên &lt;b&gt;Thử/);
+  assert.match(page, /<p>Dòng một<\/p>\s*<p>Dòng hai<\/p>/);
+  const file = app.store.settings().ownerPhoto;
+  assert.ok(page.includes(`/anh/${file}`));
+  assert.equal((await get(`/anh/${file}`)).status, 200);
+  assert.match(await (await get('/sitemap.xml')).text(), /\/gioi-thieu</);
+  assert.match(await (await get(roomUrl(ids.shown))).text(), /Người nhắn lại bạn là <a href="\/gioi-thieu"/);
+
+  // Bản cài đặt cũ không gửi các ô này thì giữ nguyên.
+  assert.equal((await admin('PUT', 'cai-dat', settings)).status, 200);
+  assert.equal(app.store.settings().ownerIntro, 'Dòng một\nDòng hai');
+  assert.equal((await admin('DELETE', 'chu-web/anh')).status, 200);
+  assert.equal((await get(`/anh/${file}`)).status, 404);
+  await admin('PUT', 'cai-dat', { ...settings, ownerName: '', ownerIntro: '' });
+  assert.equal((await get('/gioi-thieu')).status, 404);
+});

@@ -401,7 +401,7 @@ function fillList({ more = false } = {}) {
   document.querySelector('[data-dem-cho]').textContent = found.length
     ? `${found.length} chỗ ở${near ? ` gần ${near}` : filter.luu ? ' đã lưu' : ' trong khung này'}` : 'Chưa thấy chỗ ở phù hợp';
   document.querySelector('[data-dem-ta]').textContent = !found.length ? 'Thử kéo bản đồ sang khu khác hoặc bỏ bớt lọc'
-    : near ? `Trong ${NEAR_KM} km, tính theo đường thẳng` : small ? 'Kéo lên để xem danh sách' : 'Kéo bản đồ để đổi khu';
+    : near ? `Trong ${NEAR_KM} km, tính theo đường thẳng` : small ? (document.querySelector('.bd-giup') ? '' : 'Kéo lên để xem danh sách') : 'Kéo bản đồ để đổi khu';
   document.querySelector('[data-ds]').replaceChildren(...found.slice(0, shown).map(row));
   document.querySelector('[data-them]').hidden = found.length <= shown;
 }

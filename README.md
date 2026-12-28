@@ -40,6 +40,7 @@ Luôn vào `/quan-tri` qua HTTPS, vì mật khẩu được gửi qua mạng.
 ## Việc cần làm sau khi cài
 
 1. Vào `/quan-tri`, mục **Cài đặt**: kiểm tra tên web và số Zalo (mặc định 0929142004). Để trống số thì web không hiện nút Zalo.
+   Nhập **Tên của bạn**, lời giới thiệu và ảnh thì web có trang `/gioi-thieu` và ghi tên ở khung hỏi phòng. Các thông tin này chỉ nằm trong cơ sở dữ liệu, đừng ghi vào kho mã công khai.
 2. Mục **Điểm du lịch**: dán toạ độ đúng cho các điểm có nhãn vàng "Toạ độ gần đúng", rồi tải ảnh nếu có.
 3. Mục **Phòng**: xoá phòng mẫu và thêm phòng thật.
 
