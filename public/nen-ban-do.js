@@ -2,7 +2,7 @@
 // Có hai kiểu nhìn: bản đồ đường phố phẳng, và ảnh vệ tinh trên địa hình 3D.
 
 const VERSION = new URL(import.meta.url).search;
-const { ring } = await import(`/ghim.js${VERSION}`);
+const [{ ring }, { t }] = await Promise.all([import(`/ghim.js${VERSION}`), import(`/tieng.js${VERSION}`)]);
 
 export const BLUE = '#0b63e5';
 export const small = innerWidth < 736;
@@ -42,7 +42,7 @@ const INK = {
   'ten-xa': ['#33443f', '#ffffff', '#ffffff', '#22332f'],
 };
 
-const CREDIT = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Microsoft, Google Open Buildings | Ảnh: Copernicus Sentinel 2024 đã chỉnh sửa | Độ cao: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen Joerd</a>';
+const CREDIT = `© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>, Microsoft, Google Open Buildings | ${t`Ảnh: Copernicus Sentinel 2024 đã chỉnh sửa`} | ${t`Độ cao`}: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen Joerd</a>`;
 
 // `lines` nằm dưới tên đường, `dots` nằm trên.
 function mapStyle({ sights, sources, tiles, lines = [], dots = [] }) {
@@ -220,13 +220,13 @@ export async function openMap(options) {
       pixelRatio: Math.min(devicePixelRatio, 2),
       cooperativeGestures: cooperative, attributionControl: false,
       locale: {
-        'Map.Title': 'Bản đồ Ninh Bình', 'Marker.Title': 'Điểm trên bản đồ',
-        'NavigationControl.ZoomIn': 'Phóng to', 'NavigationControl.ZoomOut': 'Thu nhỏ', 'NavigationControl.ResetBearing': 'Quay về hướng bắc',
-        'AttributionControl.ToggleAttribution': 'Nguồn dữ liệu bản đồ',
-        'CooperativeGesturesHandler.WindowsHelpText': 'Giữ Ctrl và cuộn chuột để phóng to bản đồ',
-        'CooperativeGesturesHandler.MacHelpText': 'Giữ ⌘ và cuộn để phóng to bản đồ',
-        'CooperativeGesturesHandler.MobileHelpText': 'Dùng hai ngón tay để di chuyển bản đồ',
-        'GeolocateControl.FindMyLocation': 'Vị trí của tôi', 'GeolocateControl.LocationNotAvailable': 'Không lấy được vị trí của bạn',
+        'Map.Title': t`Bản đồ Ninh Bình`, 'Marker.Title': t`Điểm trên bản đồ`,
+        'NavigationControl.ZoomIn': t`Phóng to`, 'NavigationControl.ZoomOut': t`Thu nhỏ`, 'NavigationControl.ResetBearing': t`Quay về hướng bắc`,
+        'AttributionControl.ToggleAttribution': t`Nguồn dữ liệu bản đồ`,
+        'CooperativeGesturesHandler.WindowsHelpText': t`Giữ Ctrl và cuộn chuột để phóng to bản đồ`,
+        'CooperativeGesturesHandler.MacHelpText': t`Giữ ⌘ và cuộn để phóng to bản đồ`,
+        'CooperativeGesturesHandler.MobileHelpText': t`Dùng hai ngón tay để di chuyển bản đồ`,
+        'GeolocateControl.FindMyLocation': t`Vị trí của tôi`, 'GeolocateControl.LocationNotAvailable': t`Không lấy được vị trí của bạn`,
       },
     });
   } catch (error) {
@@ -259,11 +259,11 @@ export async function openMap(options) {
 // Không mở được bản đồ, thường do mạng: báo cho khách và cho bấm thử lại.
 export function sayFailed(status, text, error) {
   const why = document.createElement('small');
-  why.textContent = `Lỗi: ${String(error?.message ?? error).slice(0, 140)}`;
+  why.textContent = t`Lỗi: ${String(error?.message ?? error).slice(0, 140)}`;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'nut';
-  button.textContent = 'Tải lại trang';
+  button.textContent = t`Tải lại trang`;
   button.addEventListener('click', () => location.reload());
   const line = document.createElement('span');
   line.textContent = text;
@@ -292,7 +292,7 @@ export function look(map, bounds, { instant = false, maxZoom = 14, padding = {} 
 export function reliefButton(map, button) {
   const write = () => {
     const on = relief(map);
-    button.querySelector('span').textContent = on ? 'Bản đồ' : map.flat ? 'Vệ tinh' : 'Vệ tinh 3D';
+    button.querySelector('span').textContent = on ? t`Bản đồ` : map.flat ? t`Vệ tinh` : t`Vệ tinh 3D`;
     button.classList.toggle('bd-lop-phang', on);
   };
   button.hidden = false;

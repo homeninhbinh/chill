@@ -13,6 +13,7 @@ import { ImageError } from './lib/images.js';
 import { homeTableFile } from './lib/bang-home.js';
 import { isPushEndpoint, publicPushKey, pushAll } from './lib/bao-tin.js';
 import { InputError, openStore } from './lib/store.js';
+import { inEnglish, isEnglish, t, tr } from './lib/tieng.js';
 import { UPDATED } from './lib/diem-choi.js';
 import { groupPage, groupPath, stayGroups } from './lib/nhom-cho-o.js';
 import { indexNowKey, llmsTxt, robotsTxt, sitemap } from './lib/seo.js';
@@ -68,6 +69,9 @@ const MESSAGES = {
   500: 'Máy chủ gặp lỗi. Hãy thử lại.',
   502: 'Chưa xem được đường đi lúc này.',
 };
+
+// Trang quản trị, ảnh và các tệp cho máy đọc chỉ có một địa chỉ, không có bản /en.
+const VIETNAMESE_ONLY = /^\/(?:quan-tri|khoe|api\/quan-tri\/.*|anh\/.*|[^/]+\.(?:txt|xml))$/;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -152,7 +156,11 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const path = `/anh-diem/${sight.id}-chia-se.jpg`;
     return files.has(path) ? path : null;
   };
-  const page = () => ({ settings: store.settings(), publicUrl, version, maps, ride, shareImage });
+  const settingsNow = () => {
+    const settings = store.settings();
+    return isEnglish() ? { ...settings, siteName: tr(settings.siteName), ownerIntro: settings.ownerIntroEn, zalo: settings.whatsapp || settings.zalo } : settings;
+  };
+  const page = () => ({ settings: settingsNow(), publicUrl: publicUrl && isEnglish() ? `${publicUrl}/en` : publicUrl, version, maps, ride, shareImage });
   const groupsNow = () => stayGroups({ stays: store.publicStays(), sights: store.sights(), ride });
   // Khoá IndexNow là mã công khai, chỉ để Bing biết đúng chủ web gửi đường dẫn. Xem scripts/bao-bing.js.
   const indexKey = publicUrl && indexNowKey(publicUrl);
@@ -173,7 +181,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
   const sendJson = (req, res, status, value, headers) =>
     send(req, res, status, JSON.stringify(value), { 'Content-Type': 'application/json; charset=utf-8', ...headers });
   const notFound = (req, res) => sendHtml(req, res, 404, messagePage({
-    ...page(), heading: 'Không tìm thấy trang', text: 'Phòng này có thể đã được gỡ xuống.',
+    ...page(), heading: t`Không tìm thấy trang`, text: t`Phòng này có thể đã được gỡ xuống.`,
   }));
 
   function sendStatic(req, res, file) {
@@ -289,7 +297,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     const link = room?.url ?? store.roomPathOf(id);
     if (!link) return notFound(req, res);
     if (url.pathname !== link) {
-      res.writeHead(room ? 301 : 302, { Location: `${link}${url.search}`, 'Cache-Control': 'no-cache' });
+      res.writeHead(room ? 301 : 302, { Location: `${isEnglish() ? '/en' : ''}${link}${url.search}`, 'Cache-Control': 'no-cache' });
       return res.end();
     }
     const trip = readTrip(url.searchParams, { rooms: [room], sights: store.sights() });
@@ -422,7 +430,9 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
+    if (isEnglish()) url.pathname = url.pathname.slice(3);
     const path = url.pathname;
+    if (isEnglish() && VIETNAMESE_ONLY.test(path)) return notFound(req, res);
     if (path.startsWith('/api/quan-tri/')) return adminApi(req, res, path.slice('/api/quan-tri'.length));
     if (req.method === 'POST' && path.startsWith('/api/mo/')) return openMap(req, res, path.slice('/api/mo/'.length));
     if (req.method === 'POST' && path === '/api/hoi-phong') return takeLead(req, res);
@@ -493,7 +503,7 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       const pages = guidePages(sights, groupsNow());
       return send(req, res, 200, llmsTxt({ ...page(), pages, prices: priceLines(sights), updated: UPDATED, rooms: store.publicRooms(), stays: store.publicStays() }), { 'Content-Type': 'text/plain; charset=utf-8' });
     }
-    if (files.has(path)) return sendStatic(req, res, files.get(path));
+    if (files.has(path) && !isEnglish()) return sendStatic(req, res, files.get(path));
     return notFound(req, res);
   }
 
@@ -501,15 +511,21 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     for (const [name, value] of Object.entries(SECURITY)) res.setHeader(name, value);
     // Trình duyệt nhớ 30 ngày là web này chỉ mở bằng https.
     if (publicUrl.startsWith('https://')) res.setHeader('Strict-Transport-Security', 'max-age=2592000');
-    handle(req, res).catch((error) => {
+    // /en/cam-nang là bản tiếng Anh của /cam-nang: cùng một đường dẫn, chỉ khác ngôn ngữ của chữ.
+    if (/^\/en(?:\?|$)/.test(req.url)) {
+      res.writeHead(301, { Location: `/en/${req.url.slice(3)}`, 'Cache-Control': 'no-cache' });
+      return res.end();
+    }
+    const answer = () => handle(req, res).catch((error) => {
       const known = error instanceof InputError || error instanceof PlaceError || error instanceof ImageError;
       const status = known ? 400 : error instanceof RouteError ? 502 : error.status ?? 500;
       if (status === 502) console.error(`Routes API: ${error.message}`);
       if (status === 500) console.error(error);
       if (res.headersSent) return res.destroy();
       if (status === 413) res.setHeader('Connection', 'close');
-      sendJson(req, res, status, { error: MESSAGES[status] ?? error.message });
+      sendJson(req, res, status, { error: tr(MESSAGES[status] ?? error.message) });
     });
+    return req.url.startsWith('/en/') ? inEnglish(answer) : answer();
   });
   // Xoá thông tin khách cũ mỗi ngày.
   store.eraseOld();

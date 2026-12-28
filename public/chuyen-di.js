@@ -2,9 +2,9 @@
 // phòng gợi ý và tin nhắn đổi theo. Không có tệp này thì biểu mẫu vẫn gửi lên máy chủ bình thường.
 
 const VERSION = new URL(import.meta.url).search;
-const [{ pin }, {
+const [{ pin }, { local, t }, {
   askFirst, boundsOf, collection, feature, lngLat, look, openMap, reducedMotion, relief, reliefButton, sayFailed, setRelief, settled, showArea, small, stackLevels, tidy,
-}] = await Promise.all([import(`/ghim.js${VERSION}`), import(`/nen-ban-do.js${VERSION}`)]);
+}] = await Promise.all([import(`/ghim.js${VERSION}`), import(`/tieng.js${VERSION}`), import(`/nen-ban-do.js${VERSION}`)]);
 
 const data = JSON.parse(document.getElementById('du-lieu').textContent);
 const section = document.querySelector('[data-chuyen]');
@@ -35,7 +35,7 @@ function drawTrip({ instant = false } = {}) {
   const stops = new Map(trip.days.flatMap((day, i) => day.stops.map((stop, order) => [stop.id, { ...stop, day: i, order }])));
   for (const [id, item] of sightPins) {
     const stop = stops.get(id);
-    item.setDistance(stop ? `${trip.days.length > 1 ? `Ngày ${stop.day + 1}, ` : ''}${stop.at}` : null);
+    item.setDistance(stop ? `${trip.days.length > 1 ? t`Ngày ${stop.day + 1}, ` : ''}${stop.at}` : null);
     item.node.classList.toggle('ghim-mo', !stop);
     for (let day = 0; day < COLORS.length; day++) item.node.classList.toggle(`ghim-ngay-${day + 1}`, stop?.day === day);
     item.rank = stop ? 12 - stop.day * 3 - stop.order : 1;
@@ -87,7 +87,7 @@ function setFull(on) {
   document.documentElement.classList.toggle('khoa-cuon', on);
   if (!on) scrollTo({ top: back, behavior: 'instant' });
   map.cooperativeGestures[on ? 'disable' : 'enable']();
-  fullButton.textContent = on ? 'Thu nhỏ' : 'Phóng to';
+  fullButton.textContent = on ? t`Thu nhỏ` : t`Phóng to`;
   map.resize();
 }
 
@@ -95,7 +95,7 @@ function stopFlight({ rest = true } = {}) {
   if (!flight) return;
   cancelAnimationFrame(flight.frame);
   flight = null;
-  flyButton.textContent = 'Bay thử chuyến';
+  flyButton.textContent = t`Bay thử chuyến`;
   fullButton.hidden = false;
   caption.hidden = true;
   box.classList.remove('bd-dang-bay');
@@ -143,7 +143,7 @@ function fly() {
   let before = null;
   let tidied = 0;
   let day = -1;
-  flyButton.textContent = 'Dừng bay';
+  flyButton.textContent = t`Dừng bay`;
   caption.hidden = false;
   caption.textContent = '';
   box.classList.add('bd-dang-bay');
@@ -180,7 +180,7 @@ function fly() {
     if (passed && !seen.has(passed)) {
       seen.add(passed);
       const name = data.sights.find((sight) => sight.id === passed.stop.id).name;
-      caption.textContent = `${trip.days.length > 1 ? `Ngày ${passed.day + 1}, ` : ''}${passed.stop.at} ${name}`;
+      caption.textContent = `${trip.days.length > 1 ? t`Ngày ${passed.day + 1}, ` : ''}${passed.stop.at} ${name}`;
     }
     flight.frame = requestAnimationFrame(step);
   };
@@ -219,7 +219,7 @@ async function update() {
   } else if (picked) query.set('phong', picked);
   section.classList.add('dang-xep');
   try {
-    const response = await fetch(`/api/chuyen-di?${query}`, { signal: request.signal });
+    const response = await fetch(local(`/api/chuyen-di?${query}`), { signal: request.signal });
     if (!response.ok) throw new Error(String(response.status));
     const next = await response.json();
     // HTML do chính máy chủ này tạo và đã thoát ký tự.
@@ -418,15 +418,15 @@ async function open() {
 const start = () => open().catch((error) => {
   console.error(error);
   flyButton.hidden = true;
-  sayFailed(status, 'Chưa mở được bản đồ lúc này. Lịch và phòng gợi ý vẫn dùng được.', error);
+  sayFailed(status, t`Chưa mở được bản đồ lúc này. Lịch và phòng gợi ý vẫn dùng được.`, error);
 });
 
 if (askFirst) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'nut';
-  button.textContent = 'Mở bản đồ, khoảng 0,5 MB';
-  button.addEventListener('click', () => { status.textContent = 'Đang mở bản đồ'; start(); });
+  button.textContent = t`Mở bản đồ, khoảng 0,5 MB`;
+  button.addEventListener('click', () => { status.textContent = t`Đang mở bản đồ`; start(); });
   status.replaceChildren(button);
 } else {
   // Chỉ tải khi khung bản đồ sắp vào màn hình.
