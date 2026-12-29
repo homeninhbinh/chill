@@ -1,0 +1,6 @@
+mercantile
+numpy
+pillow
+pyarrow
+rasterio
+shapely

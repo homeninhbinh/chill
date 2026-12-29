@@ -1,0 +1,35 @@
+name: web-phong-ninh-binh
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      GOOGLE_MAPS_BROWSER_KEY: ${GOOGLE_MAPS_BROWSER_KEY:-}
+      GOOGLE_MAP_ID: ${GOOGLE_MAP_ID:-}
+      GOOGLE_ROUTES_SERVER_KEY: ${GOOGLE_ROUTES_SERVER_KEY:-}
+    volumes:
+      - du-lieu:/data
+
+  # Chỉ chạy khi gọi với --profile https. Bỏ qua nếu VPS đã có Nginx hoặc Caddy dùng cổng 80 và 443.
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on: [web]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-nb.ap.vn}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - chung-chi:/data
+
+volumes:
+  du-lieu:
+  chung-chi:

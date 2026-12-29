@@ -1,0 +1,11 @@
+{
+  "name": "Quản trị phòng",
+  "short_name": "Quản trị",
+  "lang": "vi",
+  "start_url": "/quan-tri",
+  "scope": "/quan-tri",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#ffffff",
+  "icons": [{ "src": "/logo-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "/logo-180.png", "sizes": "180x180", "type": "image/png" }]
+}
