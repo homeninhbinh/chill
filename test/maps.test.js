@@ -204,9 +204,11 @@ test('chỗ ở khác chỉ ra ngoài với tên, mã, loại, khu, giá, ảnh 
   app.store.deleteRoom(id);
   assert.deepEqual(app.store.publicStays(), shown);
 
-  const legs = await (await get(`/api/duong-di?cho=${shown[0].ma}`)).json();
+  // Mã đổi mỗi lần chạy, nên chọn chỗ theo số trong tệp: vài chỗ ở xa nằm ngoài lưới đường và không có tuyến nào.
+  const legs = await (await get(`/api/duong-di?cho=${codes.get(STAYS[1].ma)}`)).json();
   assert.deepEqual(Object.keys(legs[0]), ['id', 'km', 'minutes', 'line']);
   assert.equal(legs.length, 19);
+  assert.deepEqual(await (await get(`/api/duong-di?cho=${codes.get(298)}`)).json(), [], 'ngoài lưới đường thì không có tuyến');
   assert.equal((await get('/api/duong-di?cho=99999')).status, 404);
   assert.equal((await get('/api/duong-di?cho=2&lat=20')).status, 400);
   assert.equal((await get('/api/quan-tri/cho-o/1')).status, 401);
