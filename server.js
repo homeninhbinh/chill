@@ -7,6 +7,7 @@ import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { createAuth, createLimiter, MIN_PASSWORD } from './lib/auth.js';
 import { DEFAULT_TRIP, FIRST_HOUR, LAST_HOUR, MAX_DAYS, MAX_STOPS, planTrip, rankRooms, rideWith, staysNear, tripPaths } from './lib/chuyen-di.js';
 import { createRoads } from './lib/duong-di.js';
+import { routeDoubts } from './lib/soi-duong.js';
 import { PlaceError } from './lib/geo.js';
 import { DAILY_LIMITS, RouteError, findRoute, googleDay, mapCsp } from './lib/google.js';
 import { ImageError } from './lib/images.js';
@@ -356,6 +357,9 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
     })).filter(({ line }) => line).sort((a, b) => a.minutes - b.minutes));
   }
 
+  // Tuyến đáng ngờ của một chỗ ở chủ web vừa cho hiện hoặc vừa lưu.
+  const doubtsOf = (place) => (roads && place?.lat && place.lng ? routeDoubts(place, store.sights(), roads) : []);
+
   function adminState() {
     return { rooms: store.adminRooms(), sights: store.sights(), settings: store.settings(), contacts: store.contactCount(), newLeads: store.newLeads() };
   }
@@ -391,7 +395,13 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       case 'GET du-lieu': break;
       case 'GET cho-o': extra.stays = store.adminStays(); break;
       case 'GET cho-o/:id': extra.stay = store.adminStay(id); found(extra.stay); break;
-      case 'PUT cho-o/:id/chon': found(store.pickStay(id, (await readJson(req)).chon === true)); extra.stays = store.adminStays(); break;
+      case 'PUT cho-o/:id/chon': {
+        const picked = (await readJson(req)).chon === true;
+        found(store.pickStay(id, picked));
+        extra.stays = store.adminStays();
+        extra.doubts = picked ? doubtsOf(store.adminStay(id)) : [];
+        break;
+      }
       case 'PUT cho-o/:id/gia': found(store.saveStayPrice(id, await readJson(req))); break;
       case 'PUT gia': extra.saved = store.saveStayPrices(await readJson(req, MAX_LIST)); break;
       case 'PUT lien-he': extra.saved = store.saveContacts(await readJson(req, MAX_LIST)); break;
@@ -411,8 +421,14 @@ export function createApp({ dataDir, adminPassword, publicUrl = '', trustProxy =
       case 'PUT cai-dat': store.saveSettings(await readJson(req)); break;
       case 'PUT chu-web/:id': store.setOwnerPhoto(await readBody(req, MAX_IMAGE)); break;
       case 'DELETE chu-web/:id': store.setOwnerPhoto(null); break;
-      case 'POST phong': extra.id = store.createRoom(await readJson(req)); break;
-      case 'PUT phong/:id': found(store.updateRoom(id, await readJson(req))); break;
+      case 'POST phong':
+        extra.id = store.createRoom(await readJson(req));
+        extra.doubts = doubtsOf(store.adminRooms().find((room) => room.id === extra.id));
+        break;
+      case 'PUT phong/:id':
+        found(store.updateRoom(id, await readJson(req)));
+        extra.doubts = doubtsOf(store.adminRooms().find((room) => room.id === id));
+        break;
       case 'DELETE phong/:id': found(store.deleteRoom(id)); break;
       case 'POST phong/:id/anh': extra.id = store.addPhoto(id, await readBody(req, MAX_IMAGE)); found(extra.id); break;
       case 'PUT anh/:id': found(store.replacePhoto(id, await readBody(req, MAX_IMAGE))); break;

@@ -74,7 +74,9 @@ test('bảng Home chỉ tải được khi đã đăng nhập, có toạ độ t
   assert.equal((await fetch(`${base}/api/duong-di?cho=${hidden}`)).status, 404);
   assert.equal((await call('PUT', `cho-o/${hidden}/chon`, { chon: true })).status, 401);
   assert.equal((await call('PUT', 'cho-o/999999/chon', { chon: true }, cookie)).status, 404);
-  assert.equal((await call('PUT', `cho-o/${hidden}/chon`, { chon: true }, cookie)).status, 200);
+  const picked = await call('PUT', `cho-o/${hidden}/chon`, { chon: true }, cookie);
+  assert.equal(picked.status, 200);
+  assert.ok(Array.isArray((await picked.json()).doubts), 'chủ web được nhắc khi đường đi đáng ngờ');
   assert.deepEqual([app.store.publicStays().length, await seenPhotos()], [firstPicks + 1, 1]);
   await call('PUT', `cho-o/${hidden}/chon`, { chon: false }, cookie);
   assert.deepEqual([app.store.publicStays().length, app.store.adminStay(hidden).photos], [firstPicks, 1], 'bỏ chọn chỉ ẩn, không xoá ảnh');

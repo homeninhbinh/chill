@@ -45,6 +45,14 @@ function say(text, bad = false) {
   notice = { text, bad };
 }
 
+// Lời nhắc khi máy chủ thấy đường đi của chỗ vừa lưu đáng ngờ.
+function doubtNote({ doubts = [] }) {
+  if (!doubts.length) return '';
+  const list = doubts.slice(0, 3).map(({ sight, why }) => `${sight} (${why})`).join(', ');
+  const more = doubts.length > 3 ? ` và ${doubts.length - 3} điểm khác` : '';
+  return ` Nên so lại đường đi với Google Maps: ${list}${more}. Hãy xem ghim đã đúng chỗ chưa.`;
+}
+
 // Chạy một thao tác, khoá nút trong lúc chờ và báo kết quả.
 function action(run, done) {
   return async (event) => {
@@ -52,8 +60,8 @@ function action(run, done) {
     const button = event.submitter ?? event.currentTarget;
     button.disabled = true;
     try {
-      await run(event);
-      if (done) say(done);
+      const note = await run(event);
+      if (done) say(done + (typeof note === 'string' ? note : ''));
       draw();
     } catch (error) {
       say(error.message, true);
@@ -185,6 +193,7 @@ const roomForm = {
         const data = roomForm.read(event.currentTarget);
         const saved = room.id ? await api('PUT', `phong/${room.id}`, data) : await api('POST', 'phong', data);
         if (saved.id) view.roomId = saved.id;
+        return doubtNote(saved);
       }, room.id ? 'Đã lưu phòng.' : 'Đã tạo phòng. Giờ hãy thêm ảnh.'),
     },
     field('Tên chỗ ở', 'name', room.name, { required: true, maxLength: 80, hint: `Khách thấy tên này trên web${room.id ? `, kèm mã ${room.home}` : ''}.` }),
@@ -590,9 +599,9 @@ function picksTab() {
           const box = event.currentTarget;
           box.disabled = true;
           try {
-            await api('PUT', `cho-o/${stay.ma}/chon`, { chon: box.checked });
+            const saved = await api('PUT', `cho-o/${stay.ma}/chon`, { chon: box.checked });
             stay.chon = box.checked;
-            say(stay.chon ? `Khách đã thấy ${stay.ten}.` : `Đã ẩn ${stay.ten}. Ảnh và giá vẫn giữ.`);
+            say(stay.chon ? `Khách đã thấy ${stay.ten}.${doubtNote(saved)}` : `Đã ẩn ${stay.ten}. Ảnh và giá vẫn giữ.`);
             total.textContent = `Khách đang thấy ${picks.all.filter((one) => one.chon && one.bia).length} homestay.`;
           } catch (error) {
             box.checked = stay.chon;

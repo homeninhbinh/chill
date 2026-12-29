@@ -59,6 +59,7 @@ Bản đồ mở ra ở kiểu phẳng, chỉ có đường, sông, núi, tên x
 ### Chuyến đi và đường xe máy
 
 - `lib/duong-di.js` tìm đường xe máy trên lưới đường `lib/luoi-duong.json.gz`, chạy ngay trên máy chủ và không gọi dịch vụ ngoài. Số phút là ước tính theo loại đường. Web chọn đường ngắn khi đường vòng không nhanh hơn được ít nhất 1 phút cho mỗi km đi thêm, và tránh lối mòn. Khi có khoá Google, lưới này tắt.
+- `test/duong-da-duyet.json` lưu số km web đã duyệt của các nhà khách thấy lúc đầu. `npm test` báo lỗi khi có tuyến dài ra quá mức. Xem tay các tuyến thay đổi rồi mới chạy lại `node scripts/duyet-duong.js`. Không chép số km của Google Maps vào kho mã, vì điều khoản của Google không cho. `lib/soi-duong.js` soi chỗ ở vừa thêm hoặc vừa cho hiện, rồi nhắc trong trang quản trị nếu đường đi đáng ngờ.
 - `lib/chuyen-di.js` chia điểm vào từng ngày sao cho chạy xe ít nhất, rồi xếp phòng theo tổng thời gian chạy xe.
 - Lịch tính theo giờ: bắt đầu từ giờ khách đến, về kịp giờ khách về, chừa giờ ăn trưa, nhận phòng và trả phòng, tránh giờ đóng cửa và giờ nắng ở Hang Múa. Giờ của từng điểm nằm trong `TIMES` của `lib/diem-choi.js`.
 - Khách đổi được thứ tự điểm. Thứ tự nằm trong đường dẫn (`xep=hang-mua,trang-an.tam-coc`, dấu chấm ngăn các ngày) cùng giờ đến `den` và giờ về `ve`, nên đường dẫn trong tin Zalo mở lại đúng lịch của khách.

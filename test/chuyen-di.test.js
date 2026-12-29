@@ -36,7 +36,7 @@ test('không đi vòng xa chỉ để nhanh hơn một hai phút', () => {
 });
 
 test('nhà cạnh đường có dải phân cách không phải chạy ngược hướng rồi mới vòng lại', () => {
-  // Pullman trên đường Trịnh Tú. Google Maps ghi 2,0 km và 1,6 km, trước đây web ghi 2,7 và 3,3 km.
+  // Pullman trên đường Trịnh Tú. Trước đây web tính 2,7 và 3,3 km vì phải vòng lại.
   const pullman = { lat: 20.27204, lng: 105.95731 };
   const [oldTown, square] = pick('pho-co-hoa-lu', 'quang-truong');
   assert.ok(roads.measure(pullman, oldTown).km < 2.3);
@@ -44,7 +44,6 @@ test('nhà cạnh đường có dải phân cách không phải chạy ngược 
 });
 
 test('vẫn đi đường đất mà ô tô chạy được, không vòng xa để tránh', () => {
-  // Google Maps chỉ đường ô tô 2,3 km cho tuyến này.
   const [trangAn] = pick('trang-an');
   assert.ok(roads.measure({ lat: 20.26855, lng: 105.9143 }, trangAn).km < 2.7);
 });
